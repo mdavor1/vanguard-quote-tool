@@ -512,6 +512,14 @@
         </label>
         <div id="motor-discdisplay-note" style="font-size:10.5px;color:#6b7d8f;margin-top:4px;line-height:1.5;"></div>
       </div>
+      <div class="field" id="motor-bothexcess-wrap" style="margin-top:6px;display:none;">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:400;margin:0;">
+          <input type="checkbox" id="motor-show-both-excess" onchange="updateBothExcessNote()"
+            style="width:auto;margin:0;flex-shrink:0;cursor:pointer;" />
+          <span>Show both excess options side by side (applies &amp; bought-back)</span>
+        </label>
+        <div id="motor-bothexcess-note" style="font-size:10.5px;color:#6b7d8f;margin-top:4px;line-height:1.5;"></div>
+      </div>
       <div class="field" style="margin-top:6px;">
         <label id="lbl-motor-total">Total fleet premium (GHS)</label>
         <input id="motor-total-prem" type="text" readonly
@@ -973,6 +981,20 @@
       : 'The quote will show only the final premium per vehicle — the NCD and fleet discount are still applied, just not itemised on the face of the quote.';
   }
 
+  // Side-by-side excess comparison (Comprehensive only): price each vehicle both ways —
+  // excess applies vs excess bought back — so the client can choose.
+  function showBothExcess(){
+    var el = document.getElementById('motor-show-both-excess');
+    return el ? el.checked : false;
+  }
+  function updateBothExcessNote(){
+    var note = document.getElementById('motor-bothexcess-note');
+    if (!note) return;
+    note.innerHTML = showBothExcess()
+      ? 'The quote will price each vehicle two ways — with the excess applying, and with the excess bought back (nil excess) — side by side, so the client can choose.'
+      : '';
+  }
+
   // ── CURRENCY CONVERSION FOR THE MOTOR TARIFF ─────────────────────────────
   // The 2026 NIC motor tariff is denominated in GHS. Own damage is value × rate, so it is
   // already expressed in whatever currency the vehicle value was entered in. The third-party
@@ -1209,6 +1231,10 @@
     // Fleet-discount control is available whenever the motor section has a vehicle.
     var fw = document.getElementById('motor-fleet-wrap');
     if (fw) fw.style.display = (count >= 1) ? 'block' : 'none';
+    // "Show both excess options" is Comprehensive-only (buy-back applies to own-damage cover).
+    var bw = document.getElementById('motor-bothexcess-wrap');
+    if (bw) bw.style.display = (cover === 'Motor — Comprehensive' && count >= 1) ? 'block' : 'none';
+    updateBothExcessNote();
     // Explain the fleet reduction so the total reconciles with the per-vehicle premiums.
     var fn = document.getElementById('motor-fleet-note');
     if (fn) fn.innerHTML = (fleetDisc > 0)
@@ -1858,6 +1884,34 @@
 
       // ── Motor vehicle table HTML
 
+      // ── Side-by-side "both excess options" view (Comprehensive only). Each vehicle is priced
+      //    two ways: excess APPLIES (no buy-back loading) and excess BOUGHT BACK (nil excess,
+      //    buy-back loading added). NCD and the fleet discount reduce the own-damage portion
+      //    identically in both columns; the buy-back loading is excluded from both discounts
+      //    (locked rule), so the only difference between the columns is the buy-back cost.
+      const motorShowBoth = isMotor && (pClass === 'Motor — Comprehensive') && showBothExcess()
+                            && motorVehiclesForCalc.some(function(r){ return r._calc && r._calc.od > 0; });
+      const motorDual = motorVehiclesForCalc.map(function(r){
+        const c = r._calc || {};
+        const od = c.od || 0, odNet = c.odNet || 0;
+        const base = (c.tp || 0) + (c.seatLoad || 0) + (c.nic || 0);   // third-party + seats + NIC (fx-converted)
+        const buyBack = od * buyBackRateFor(r.use);                    // full value — excluded from NCD & fleet
+        return {
+          r: r,
+          buyBack: buyBack,
+          grossA: od + base,                                 // excess applies, before NCD/fleet
+          grossB: od + base + buyBack,                       // bought back, before NCD/fleet
+          premA:  odNet * (1 - motorFleetFactor) + base,     // excess applies, net of NCD + fleet
+          premB:  odNet * (1 - motorFleetFactor) + base + buyBack   // bought back, net
+        };
+      });
+      const dualGrossA = motorDual.reduce(function(s,d){ return s + d.grossA; }, 0);
+      const dualGrossB = motorDual.reduce(function(s,d){ return s + d.grossB; }, 0);
+      const dualNetA   = motorDual.reduce(function(s,d){ return s + d.premA;  }, 0);
+      const dualNetB   = motorDual.reduce(function(s,d){ return s + d.premB;  }, 0);
+      const dualTotalA = dualNetA + extraTotal;   // motor is VAT-exempt, so no VAT component
+      const dualTotalB = dualNetB + extraTotal;
+
       // NCD % suffix for the schedule — shown only when every vehicle with an NCD uses the same %.
       let motorNcdPctLabel = '';
       if (isMotor) {
@@ -1884,7 +1938,83 @@
           + (multi ? '<br>' + lines.join('<br>') : lines[0]) + '</div>';
       }
 
-      const motorSubjectHTML = isMotor
+      // Excess note for the side-by-side view.
+      let motorBothExcessHTML = '';
+      if (motorShowBoth) {
+        const multiB = motorVehiclesForCalc.length > 1;
+        const applyLines = motorVehiclesForCalc.map(function(r){
+          const who = multiB ? (((r.reg && r.reg!=='—') ? r.reg : ([r.make,r.model].filter(Boolean).join(' ') || 'Vehicle')) + ': ') : '';
+          return who + ((r.excessText && r.excessText.trim()) ? r.excessText.trim() : defaultExcessText(r.use));
+        });
+        motorBothExcessHTML = '<div style="font-size:'+fsS+';margin-top:6px;line-height:1.55;color:#1a2e4a;">'
+          + '<strong>Excess options:</strong><br>'
+          + '<strong>If excess applies:</strong> ' + (multiB ? '<br>' + applyLines.join('<br>') : applyLines[0]) + '<br>'
+          + '<strong>If excess bought back:</strong> Nil excess — the premium includes the buy-back loading.<br>'
+          + '<em style="color:#6b7d8f;">The client may choose either basis: the lower premium with the stated excess, or the higher premium with nil excess.</em></div>';
+      }
+
+      // Side-by-side table: two premium columns, each a complete mini-quote that reconciles
+      // independently, so the only difference between them is the cost of buying back the excess.
+      const dualShowWaterfall = (motorGrandNCD > 0 || motorGrandFleet > 0) && motorShowDisc;
+      const dualMulti = motorVehiclesForCalc.length > 1;
+      const motorDualHTML = motorShowBoth
+        ? ('<table style="'+S.tbl+'">'
+          +'<thead><tr>'
+          +'<th style="'+S.thNav+';text-align:left;width:20%;">Vehicle</th>'
+          +'<th style="'+S.thNavR+';width:11%;">Reg. No.</th>'
+          +'<th style="'+S.thNavR+';width:18%;">Category</th>'
+          +'<th style="'+S.thNavR+';width:15%;">Value ('+pCur+')</th>'
+          +'<th style="'+S.thNavR+';width:18%;">Excess applies ('+pCur+')</th>'
+          +'<th style="'+S.thNavR+';width:18%;">Nil excess · bought back ('+pCur+')</th>'
+          +'</tr></thead><tbody>'
+          + motorDual.map(function(d,i){
+              const r = d.r;
+              const desc = [r.year, r.make, r.model].filter(Boolean).join(' ') || ('Vehicle '+(i+1));
+              const cellA = dualShowWaterfall ? d.grossA : d.premA;
+              const cellB = dualShowWaterfall ? d.grossB : d.premB;
+              return '<tr>'
+                +'<td style="'+S.td+'">'+desc+'</td>'
+                +'<td style="'+S.tdC+'">'+(r.reg || '—')+'</td>'
+                +'<td style="'+S.tdC+'">'+(r.catLabel || '—')+'</td>'
+                +'<td style="'+S.tdR+'">'+(r.val ? fmt(parseFloat(String(r.val).replace(/,/g,''))) : '—')+'</td>'
+                +'<td style="'+S.tdR+'">'+fmt(cellA)+'</td>'
+                +'<td style="'+S.tdR+'">'+fmt(cellB)+'</td>'
+                +'</tr>';
+            }).join('')
+          +(dualShowWaterfall
+            ? ((dualMulti
+                ? '<tr><td colspan="3" style="'+S.tdBold+'">Premium before discount</td>'
+                    +'<td style="'+S.tdBoldR+'">'+fmt(motorGrandVal)+'</td>'
+                    +'<td style="'+S.tdBoldR+'">'+fmt(dualGrossA)+'</td>'
+                    +'<td style="'+S.tdBoldR+'">'+fmt(dualGrossB)+'</td></tr>'
+                : '')
+              +(motorGrandNCD > 0
+                ? '<tr><td colspan="4" style="'+S.tdBold+'">Less: No Claim Discount'+motorNcdPctLabel+'</td>'
+                    +'<td style="'+S.tdBoldR+'">−'+fmt(motorGrandNCD)+'</td>'
+                    +'<td style="'+S.tdBoldR+'">−'+fmt(motorGrandNCD)+'</td></tr>'
+                : '')
+              +(motorGrandFleet > 0
+                ? '<tr><td colspan="4" style="'+S.tdBold+'">Less: Fleet Discount'+motorFleetPctLabel+'</td>'
+                    +'<td style="'+S.tdBoldR+'">−'+fmt(motorGrandFleet)+'</td>'
+                    +'<td style="'+S.tdBoldR+'">−'+fmt(motorGrandFleet)+'</td></tr>'
+                : ''))
+            : (dualMulti
+                ? '<tr><td colspan="3" style="'+S.tdBold+'">Sub-Total</td>'
+                  +'<td style="'+S.tdBoldR+'">'+fmt(motorGrandVal)+'</td>'
+                  +'<td style="'+S.tdBoldR+'">'+fmt(dualNetA)+'</td>'
+                  +'<td style="'+S.tdBoldR+'">'+fmt(dualNetB)+'</td></tr>'
+                : ''))
+          +'<tr><td colspan="4" style="'+S.tdTotL+'">TOTAL PREMIUM PAYABLE</td>'
+            +'<td style="'+S.tdTotal+'">'+pCur+' '+fmt(dualTotalA)+'</td>'
+            +'<td style="'+S.tdTotal+'">'+pCur+' '+fmt(dualTotalB)+'</td></tr>'
+          +'</tbody></table>'
+          +'<div style="font-size:9px;color:#8a96a3;margin-top:4px;line-height:1.45;">Premiums are computed on the 2026 NIC Motor Tariff and are inclusive of the statutory NIC contribution (GHS 79 per vehicle)'
+            + (pCur !== 'GHS' ? '. Third-party premium, extra-seat loading and the NIC levy are fixed cedi amounts, converted at 1 ' + pCur + ' = GHS ' + _fxNum(motorFxRate) : '')
+            + '.</div>'
+          + motorBothExcessHTML)
+        : '';
+
+      const motorSingleHTML = isMotor
         ? ('<table style="'+S.tbl+'">'
           +'<thead><tr>'
           +'<th style="'+S.thNav+';text-align:left;width:26%;">Vehicle</th>'
@@ -1931,6 +2061,10 @@
             + '.</div>'
           + motorExcessHTML)
         : '';
+
+      // Side-by-side view when the officer has enabled it (Comprehensive); otherwise the
+      // standard single-premium schedule.
+      const motorSubjectHTML = motorShowBoth ? motorDualHTML : motorSingleHTML;
 
       // ── Fixed layout
 
@@ -2278,6 +2412,7 @@
       motorFleetDisc: document.getElementById('motor-fleet-disc')?.value || '',
       motorFxRate:    document.getElementById('motor-fx-rate')?.value    || '',
       motorShowDisc:  document.getElementById('motor-show-disc')?.checked !== false,
+      motorShowBothExcess: document.getElementById('motor-show-both-excess')?.checked === true,
       tsiRows, bankRows, momoRows, xpRows, motorRows: motorRowsState
     };
   }
@@ -2320,6 +2455,9 @@
     var _showDiscEl = document.getElementById('motor-show-disc');
     if (_showDiscEl) _showDiscEl.checked = (state.motorShowDisc !== false);   // legacy quotes → shown
     updateDiscDisplayNote();
+    var _showBothEl = document.getElementById('motor-show-both-excess');
+    if (_showBothEl) _showBothEl.checked = (state.motorShowBothExcess === true);   // legacy quotes → off
+    updateBothExcessNote();
 
     // Quote reference (trigger update)
     const pInvEl = document.getElementById('p-inv');
