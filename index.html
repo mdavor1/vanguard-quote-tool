@@ -399,6 +399,7 @@
           <option>Contractors All Risk Insurance</option>
           <option>Erection All Risk Insurance</option>
           <option>Civil Engineering Completed Risk</option>
+          <option>Plant &amp; Machinery Insurance</option>
         </optgroup>
         <optgroup label="Bonds">
           <option>Bid Bond / Tender Security</option>
@@ -416,11 +417,30 @@
           <option>Marine Certificate Policies</option>
           <option>Stevedores Legal Liability</option>
         </optgroup>
+        <optgroup label="Foreign Travel">
+          <option>Vanguard Safe Travel Policy</option>
+          <option>Mapfre Travel Policy</option>
+        </optgroup>
       </select>
     </div>
     <div class="g2">
-      <div class="field"><label>Policy start date</label><input id="p-start" type="date" /></div>
-      <div class="field"><label>Policy end date</label><input id="p-end" type="date" /></div>
+      <div class="field"><label>Policy start date</label><input id="p-start" type="date" onchange="onPolicyDatesChange()" /></div>
+      <div class="field"><label>Policy end date</label><input id="p-end" type="date" onchange="onPolicyDatesChange()" /></div>
+    </div>
+    <!-- Period rating (all classes except travel): short period scale or pro-rata when cover is under a year -->
+    <div id="period-wrap">
+      <div class="g2">
+        <div class="field"><label>Period of cover (months)</label>
+          <input id="p-months" type="number" min="1" step="1" inputmode="numeric" placeholder="12" oninput="onPeriodChange()" /></div>
+        <div class="field" id="p-basis-field" style="display:none;"><label>Premium basis (under 1 year)</label>
+          <select id="p-basis" onchange="onPeriodChange()">
+            <option value="">Select basis...</option>
+            <option value="SHORT">Short period rate</option>
+            <option value="PRORATA">Pro-rata (exact days / 365)</option>
+            <option value="ASIS" id="p-basis-asis">Premium entered is already for this period</option>
+          </select></div>
+      </div>
+      <div id="period-note" style="font-size:10.5px;color:#6b7d8f;margin:-2px 0 8px;line-height:1.5;"></div>
     </div>
     <div class="g2">
       <div class="field"><label>Payment due</label>
@@ -505,20 +525,18 @@
         <div id="motor-fleet-note" style="font-size:10.5px;color:#6b7d8f;margin-top:4px;line-height:1.5;"></div>
       </div>
       <div class="field" id="motor-discdisplay-wrap" style="margin-top:6px;">
-        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:400;margin:0;">
-          <input type="checkbox" id="motor-show-disc" checked onchange="updateDiscDisplayNote()"
-            style="width:auto;margin:0;flex-shrink:0;cursor:pointer;" />
-          <span>Show discount breakdown on the quote</span>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;">
+          <input type="checkbox" id="motor-show-disc" checked onchange="updateDiscDisplayNote()" style="width:auto;margin:0;flex-shrink:0;" />
+          <span>Show discounts on the quote</span>
         </label>
         <div id="motor-discdisplay-note" style="font-size:10.5px;color:#6b7d8f;margin-top:4px;line-height:1.5;"></div>
       </div>
-      <div class="field" id="motor-bothexcess-wrap" style="margin-top:6px;display:none;">
-        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:400;margin:0;">
-          <input type="checkbox" id="motor-show-both-excess" onchange="updateBothExcessNote()"
-            style="width:auto;margin:0;flex-shrink:0;cursor:pointer;" />
-          <span>Show both excess options side by side (applies &amp; bought-back)</span>
+      <div class="field" id="motor-dual-wrap" style="margin-top:6px;display:none;">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;">
+          <input type="checkbox" id="motor-dual-excess" onchange="recalcAllMotor()" style="width:auto;margin:0;flex-shrink:0;" />
+          <span>Show both excess options on the quote <span style="color:#8a96a3;font-weight:400;">— excess applies vs. excess bought back</span></span>
         </label>
-        <div id="motor-bothexcess-note" style="font-size:10.5px;color:#6b7d8f;margin-top:4px;line-height:1.5;"></div>
+        <div id="motor-dual-note" style="font-size:10.5px;color:#6b7d8f;margin-top:4px;line-height:1.5;"></div>
       </div>
       <div class="field" style="margin-top:6px;">
         <label id="lbl-motor-total">Total fleet premium (GHS)</label>
@@ -531,6 +549,49 @@
         <input id="motor-total-sum" type="text" readonly
           style="background:#f4f6f8;color:#1a2e4a;font-weight:600;cursor:default;"
           placeholder="Auto-calculated from vehicles below" />
+      </div>
+    </div>
+
+    <!-- ── FOREIGN TRAVEL SECTION (shown only for travel classes) ── -->
+    <div id="travel-section" style="display:none;">
+      <div class="sec-hdr"><i class="ti ti-plane-departure"></i> Travel cover</div>
+
+      <div id="travel-underwriter-note" style="display:none;font-size:11px;color:#2E75B6;background:#eef4fb;border:1px solid #cfe0f2;border-radius:8px;padding:7px 10px;margin-bottom:8px;line-height:1.5;"></div>
+
+      <div class="g2">
+        <div class="field"><label>Destination</label>
+          <input id="tv-destination" placeholder="e.g. United Kingdom, Schengen States, Dubai" oninput="recalcAllTravel()" />
+        </div>
+        <div class="field"><label>Trip basis</label>
+          <select id="tv-trip" onchange="recalcAllTravel()">
+            <option value="SINGLE">Single trip</option>
+            <option value="ANNUAL">Annual multi-trip</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Trip duration</label>
+        <input id="tv-days" readonly placeholder="Set policy start &amp; end dates"
+          style="background:#f4f6f8;color:#1a2e4a;font-weight:600;cursor:default;" />
+      </div>
+
+      <div id="travel-rows-container"></div>
+      <button class="add-btn" onclick="addTravellerRow()" style="margin-bottom:4px;">
+        <i class="ti ti-plus"></i> Add traveller
+      </button>
+
+      <div class="field" style="margin-top:6px;">
+        <label>Group / family discount (%) <span style="color:#8a96a3;font-weight:400;">— applied to the total travel premium</span></label>
+        <input id="tv-group-disc" placeholder="e.g. 10" inputmode="decimal" oninput="recalcAllTravel()" style="font-size:13px;" />
+        <div id="tv-group-note" style="font-size:10.5px;color:#6b7d8f;margin-top:4px;line-height:1.5;"></div>
+      </div>
+
+      <div class="field" style="margin-top:6px;">
+        <label id="lbl-tv-total">Total travel premium (GHS)</label>
+        <input id="tv-total-prem" type="text" readonly
+          style="background:#f4f6f8;color:#1a2e4a;font-weight:600;cursor:default;"
+          placeholder="Totalled from the travellers above" />
       </div>
     </div>
 
@@ -582,6 +643,7 @@
       <select id="pay-branch" onchange="applyBranch()">
         <option value="Head Office">Head Office</option>
         <option value="East Legon">East Legon</option>
+        <option value="Spintex">Spintex</option>
         <option value="Other">Other (enter details)</option>
       </select>
     </div>
@@ -802,6 +864,20 @@
         ['MoMo (All Networks)', '*447*5134#']
       ]
     },
+    'Spintex': {
+      bank: [
+        ['Bank', 'Ecobank Ghana Ltd'],
+        ['Branch', 'Spintex'],
+        ['Account Name', 'Vanguard Assurance Co. Ltd. - Spintex'],
+        ['Account No.', '1441001519851'],
+        ['Currency', 'Cedi'],
+        ['Swift Code', 'ECOCGHAC']
+      ],
+      momo: [
+        ['Name', 'Vanguard Assurance, Spintex'],
+        ['Mobile Money / Virtual POS', '*447*5135#']
+      ]
+    },
     'Other': {
       bank: [
         ['Bank', ''],
@@ -953,6 +1029,23 @@
     return (MOTOR_CAT[catKey] && !isPrivateCat(catKey)) ? '15% each and every loss' : '10% each and every loss';
   }
 
+  // ── DUAL-EXCESS QUOTES (Comprehensive only) ─────────────────────────────
+  // When enabled, a single quote presents BOTH scenarios side by side:
+  //   Option 1 — the policy excess applies;  Option 2 — the excess is bought back.
+  // The form's premium fields, totals and the Google Sheets log carry Option 2 (buy-back).
+  function isDualExcess(){
+    var cb = document.getElementById('motor-dual-excess');
+    return !!(cb && cb.checked && g('p-class') === 'Motor — Comprehensive');
+  }
+  function motorDualBreakdownText(rA, rB, inp){
+    if (!MOTOR_CAT[inp.cat]) return '';
+    var cur = getCurrency();
+    var n = function(x){ return (x||0).toLocaleString('en-GH',{minimumFractionDigits:2,maximumFractionDigits:2}); };
+    var pct = parseFloat(((rB.buyBackRate || buyBackRateFor(inp.cat))*100).toFixed(2));
+    return 'Option 1 — excess applies: <b>'+cur+' '+n(rA.net)+'</b>'
+      + ' &nbsp;·&nbsp; Option 2 — excess bought back (+'+pct+'% loading): <b>'+cur+' '+n(rB.net)+'</b>';
+  }
+
   // Fleet-level discount (percentage). Applies only when there is more than one vehicle,
   // to the aggregate own-damage premium AFTER NCD but BEFORE third-party premiums + NIC levies.
   function motorVehicleCount(){
@@ -966,33 +1059,16 @@
     return v;
   }
 
-  // Whether the discount waterfall (NCD / fleet) is itemised on the client-facing quote.
-  // Default true preserves the existing behaviour; unchecking hides the breakdown only —
-  // the discounted premium the client pays is unchanged.
+  // Whether NCD / fleet discounts are mentioned on the client-facing quote. Unticking hides
+  // them only — the discounted premium the client pays is unchanged.
   function showMotorDiscounts(){
     var el = document.getElementById('motor-show-disc');
     return el ? el.checked : true;
   }
   function updateDiscDisplayNote(){
     var note = document.getElementById('motor-discdisplay-note');
-    if (!note) return;
-    note.innerHTML = showMotorDiscounts()
-      ? ''
-      : 'The quote will show only the final premium per vehicle — the NCD and fleet discount are still applied, just not itemised on the face of the quote.';
-  }
-
-  // Side-by-side excess comparison (Comprehensive only): price each vehicle both ways —
-  // excess applies vs excess bought back — so the client can choose.
-  function showBothExcess(){
-    var el = document.getElementById('motor-show-both-excess');
-    return el ? el.checked : false;
-  }
-  function updateBothExcessNote(){
-    var note = document.getElementById('motor-bothexcess-note');
-    if (!note) return;
-    note.innerHTML = showBothExcess()
-      ? 'The quote will price each vehicle two ways — with the excess applying, and with the excess bought back (nil excess) — side by side, so the client can choose.'
-      : '';
+    if (note) note.textContent = showMotorDiscounts() ? ''
+      : 'Discounts are still applied, but the quote will show only the final premium per vehicle.';
   }
 
   // ── CURRENCY CONVERSION FOR THE MOTOR TARIFF ─────────────────────────────
@@ -1034,7 +1110,49 @@
   //    premium, extra-seat loading and statutory NIC levy are added.
   //  • Excess buy-back (Comprehensive only, when the client buys back the excess) adds
   //    a loading of 10% (private) or 15% (commercial) of the own-damage premium.
-  function computeVehiclePremium(inp, cover) {
+  // Cover under a year: the ANNUAL vehicle premium is worked out first (NCD and buy-back included),
+  // then every component is scaled by the short period or pro-rata factor. The statutory NIC levy is
+  // a fixed amount per vehicle and is charged in full. Set to true if it should be scaled as well.
+  const MOTOR_NIC_LEVY_SCALED = false;
+  function computeVehiclePremium(inp, cover, factor) {
+    const a = computeAnnualVehiclePremium(inp, cover);
+    const f = factor || periodCalc(0).factor;
+    if (f.num === f.den) return a;
+    // Each part is rounded to the pesewa so the figures printed on the quote add up exactly.
+    const sc = function(x){ return Math.round(Math.round(x * 100) * f.num / f.den) / 100; };
+    const r2 = function(x){ return Math.round(x * 100) / 100; };
+    const p = Object.assign({}, a, {
+      annual: a, scaled: true,
+      od: sc(a.od), tp: sc(a.tp), seatLoad: sc(a.seatLoad), buyBack: sc(a.buyBack), disc: sc(a.disc),
+      nic: MOTOR_NIC_LEVY_SCALED ? sc(a.nic) : r2(a.nic)
+    });
+    p.discBase = p.od;
+    p.odNet = r2(p.od - p.disc);
+    p.gross = r2(p.od + p.buyBack + p.tp + p.seatLoad + p.nic);
+    p.net   = r2(p.gross - p.disc);
+    return p;
+  }
+
+  // Fleet discount on a set of vehicles. Part-year quotes round it per vehicle, like the parts above.
+  function fleetShare(calc, pct) {
+    const x = calc.odNet * (pct / 100);
+    return calc.scaled ? Math.round(x * 100) / 100 : x;
+  }
+
+  // Total for the vehicles on the form under a given period factor (used for the comparison note).
+  function motorTotalAt(factor) {
+    const cover = g('p-class'), dual = isDualExcess(), pct = getFleetPct();
+    let t = 0;
+    document.querySelectorAll('[id^="mv-"]').forEach(function(el){
+      if (!/^mv-\d+$/.test(el.id)) return;
+      const inp = readMotorInputs(el.id.replace('mv-',''));
+      const c = computeVehiclePremium(dual ? Object.assign({}, inp, {excess:'BUYBACK'}) : inp, cover, factor);
+      t += c.net - fleetShare(c, pct);
+    });
+    return t;
+  }
+
+  function computeAnnualVehiclePremium(inp, cover) {
     const z = { odRate:0, od:0, tp:0, seatLoad:0, buyBackRate:0, buyBack:0, discBase:0, disc:0, odNet:0, nic:0, net:0, gross:0, fx:0 };
     const cat = MOTOR_CAT[inp.cat];
     if (!cat) return z;
@@ -1099,8 +1217,9 @@
   const _fmtG = function(n){ return (n||0).toLocaleString('en-GH',{minimumFractionDigits:2,maximumFractionDigits:2}); };
 
   // Compact, human-readable derivation shown under each vehicle's premium.
-  function motorBreakdownText(r, inp, cover) {
+  function motorBreakdownText(rp, inp, cover) {
     if (!MOTOR_CAT[inp.cat]) return '';
+    const r = rp.annual || rp;   // the build-up is shown on annual figures, then the period is applied
     const cur = getCurrency();
     const n = function(x){ return (x||0).toLocaleString('en-GH',{minimumFractionDigits:0,maximumFractionDigits:2}); };
     const isComp = (cover === 'Motor — Comprehensive');
@@ -1115,8 +1234,13 @@
     if (r.buyBack > 0) parts.push('Excess buy-back ('+parseFloat((r.buyBackRate*100).toFixed(2))+'%): +'+cur+' '+n(r.buyBack));
     parts.push('Third-party: '+cur+' '+n(r.tp));
     if (r.seatLoad > 0) parts.push('Extra seats: '+cur+' '+n(r.seatLoad));
-    parts.push('NIC levy: '+cur+' '+n(r.nic));
+    if (!rp.scaled) parts.push('NIC levy: '+cur+' '+n(r.nic));
     if (!isComp && !isTPFT && dv > 0) parts.push('(discount N/A — no own-damage premium)');
+    if (rp.scaled) {
+      return parts.join('&nbsp; · &nbsp;') + '&nbsp; = &nbsp;annual '+cur+' '+n(r.net - r.nic)
+        + '<br>× ' + periodCalc(0).factorText + ' = '+cur+' '+n(rp.net - rp.nic)
+        + '&nbsp; · &nbsp;NIC levy'+(MOTOR_NIC_LEVY_SCALED ? '' : ' (in full)')+': '+cur+' '+n(rp.nic)+'&nbsp; = &nbsp;<b>'+cur+' '+n(rp.net)+'</b>';
+    }
     return parts.join('&nbsp; · &nbsp;') + '&nbsp; = &nbsp;<b>'+cur+' '+n(r.net)+'</b>';
   }
 
@@ -1125,20 +1249,31 @@
     const cover = g('p-class');
     // Excess control is Comprehensive-only; the excess-wording box shows only when excess applies.
     const isComp = (cover === 'Motor — Comprehensive');
+    const dual   = isDualExcess();
     const exWrap = document.getElementById('mv-excess-wrap-'+id);
     const exSel  = document.getElementById('mv-excess-'+id);
     const exText = document.getElementById('mv-excesstext-'+id);
     if (exWrap) exWrap.style.display = isComp ? 'block' : 'none';
-    if (exText) exText.style.display = (isComp && exSel && exSel.value === 'APPLY') ? 'block' : 'none';
+    // Dual mode presents BOTH scenarios, so the per-vehicle APPLY/BUYBACK choice is hidden;
+    // the excess wording stays visible — it describes the "excess applies" option.
+    if (exSel)  exSel.style.display  = (isComp && !dual) ? '' : 'none';
+    if (exText) exText.style.display = (isComp && (dual || (exSel && exSel.value === 'APPLY'))) ? 'block' : 'none';
     const inp = readMotorInputs(id);
     // Keep the excess wording in step with the vehicle type (10% private / 15% commercial),
     // unless the user has typed their own wording.
     if (exText && exText.dataset.touched !== '1') exText.value = defaultExcessText(inp.cat);
-    const r = computeVehiclePremium(inp, cover);
     const premEl = document.getElementById('mv-prem-'+id);
-    if (premEl) premEl.value = r.net > 0 ? _fmtG(r.net) : '';
     const bd = document.getElementById('mv-bd-'+id);
-    if (bd) bd.innerHTML = MOTOR_CAT[inp.cat] ? motorBreakdownText(r, inp, cover) : '';
+    if (dual) {
+      const rA = computeVehiclePremium(Object.assign({}, inp, {excess:'APPLY'}),   cover);
+      const rB = computeVehiclePremium(Object.assign({}, inp, {excess:'BUYBACK'}), cover);
+      if (premEl) premEl.value = rB.net > 0 ? _fmtG(rB.net) : '';
+      if (bd) bd.innerHTML = MOTOR_CAT[inp.cat] ? motorDualBreakdownText(rA, rB, inp) : '';
+    } else {
+      const r = computeVehiclePremium(inp, cover);
+      if (premEl) premEl.value = r.net > 0 ? _fmtG(r.net) : '';
+      if (bd) bd.innerHTML = MOTOR_CAT[inp.cat] ? motorBreakdownText(r, inp, cover) : '';
+    }
     calcMotorTotals();
   }
 
@@ -1209,36 +1344,49 @@
 
   function calcMotorTotals() {
     var cover = g('p-class');
-    var sumNet = 0, totalVal = 0, sumOdNet = 0, count = 0;
+    var dual  = isDualExcess();
+    var sumNet = 0, totalVal = 0, fleetDisc = 0, count = 0, sumNetA = 0;
+    var fleetPct = getFleetPct();
     document.querySelectorAll('[id^="mv-"]').forEach(function(el) {
       if (!/^mv-\d+$/.test(el.id)) return;
       count++;
       var id = el.id.replace('mv-','');
-      var calc = computeVehiclePremium(readMotorInputs(id), cover);   // per-vehicle, after NCD, before fleet
+      var inp = readMotorInputs(id);
+      // Dual mode: form totals (and the quote log) carry the buy-back scenario (Option 2).
+      var calc = computeVehiclePremium(dual ? Object.assign({}, inp, {excess:'BUYBACK'}) : inp, cover);   // per-vehicle, after NCD, before fleet
+      if (dual) sumNetA += computeVehiclePremium(Object.assign({}, inp, {excess:'APPLY'}), cover).net;
       sumNet   += calc.net;      // = own-damage(after NCD) + buy-back + third-party + seats + NIC
-      sumOdNet += calc.odNet;    // own-damage after NCD — the fleet-discount base
+      fleetDisc += fleetShare(calc, fleetPct);   // % of own-damage after NCD
       var v = parseFloat(String(document.getElementById('mv-val-'+id)?.value||'0').replace(/,/g,'')) || 0;
       totalVal += v;
     });
     // Fleet discount: percentage of the aggregate own-damage (after NCD). Available for any
     // vehicle count — a single vehicle can be added to an existing fleet client's cover.
-    var fleetPct  = getFleetPct();
-    var fleetDisc = sumOdNet * (fleetPct / 100);
     var grandTotal = sumNet - fleetDisc;
+    var grandTotalA = sumNetA - fleetDisc;   // "excess applies" scenario (dual mode only)
 
     var fmtN = function(n){ return n > 0 ? n.toLocaleString('en-GH',{minimumFractionDigits:2,maximumFractionDigits:2}) : ''; };
 
     // Fleet-discount control is available whenever the motor section has a vehicle.
     var fw = document.getElementById('motor-fleet-wrap');
     if (fw) fw.style.display = (count >= 1) ? 'block' : 'none';
-    // "Show both excess options" is Comprehensive-only (buy-back applies to own-damage cover).
-    var bw = document.getElementById('motor-bothexcess-wrap');
-    if (bw) bw.style.display = (cover === 'Motor — Comprehensive' && count >= 1) ? 'block' : 'none';
-    updateBothExcessNote();
     // Explain the fleet reduction so the total reconciles with the per-vehicle premiums.
     var fn = document.getElementById('motor-fleet-note');
     if (fn) fn.innerHTML = (fleetDisc > 0)
       ? 'Fleet discount applied: −' + getCurrency() + ' ' + fmtN(fleetDisc) + '  (' + parseFloat(fleetPct.toFixed(2)) + '% of own-damage after NCD; deducted before third-party & NIC).'
+      : '';
+
+    // Dual-excess summary — shows both scenario totals so the officer sees them before generating.
+    var dn = document.getElementById('motor-dual-note');
+    if (dn) dn.innerHTML = (dual && count >= 1)
+      ? 'Option 1 — excess applies: <b>' + getCurrency() + ' ' + _fmtG(grandTotalA) + '</b>'
+        + ' &nbsp;·&nbsp; Option 2 — excess bought back: <b>' + getCurrency() + ' ' + _fmtG(grandTotal) + '</b>.'
+        + ' The totals below and the quote log carry Option 2.'
+        // Buy-back loading is a % of the own-damage premium — with no vehicle value there is
+        // nothing to load and both options come out equal. Flag it so it cannot pass unnoticed.
+        + (grandTotal <= grandTotalA
+            ? '<br><span style="color:#b42318;font-weight:600;">The two options are currently equal — enter each vehicle\'s value / sum insured so the buy-back loading (a % of the own-damage premium) can be applied.</span>'
+            : '')
       : '';
 
     var tp = document.getElementById('motor-total-prem');
@@ -1256,7 +1404,10 @@
       if (!/^mv-\d+$/.test(el.id)) return;
       var id = el.id.replace('mv-','');
       var inp = readMotorInputs(id);
-      var calc = computeVehiclePremium(inp, g('p-class'));
+      var dual = isDualExcess();
+      // Dual mode: _calc carries the buy-back scenario (Option 2 — logged), _calcA the excess-applies scenario (Option 1).
+      var calc  = computeVehiclePremium(dual ? Object.assign({}, inp, {excess:'BUYBACK'}) : inp, g('p-class'));
+      var calcA = dual ? computeVehiclePremium(Object.assign({}, inp, {excess:'APPLY'}), g('p-class')) : null;
       var catObj = MOTOR_CAT[inp.cat];
       rows.push({
         make:  document.getElementById('mv-make-'+id)?.value.trim()  || '',
@@ -1273,10 +1424,229 @@
         excess:     inp.excess,
         excessText: document.getElementById('mv-excesstext-'+id)?.value.trim() || '',
         prem:  document.getElementById('mv-prem-'+id)?.value.trim()  || '',   // net (formatted)
-        _calc: calc
+        _calc: calc,
+        _calcA: calcA
       });
     });
     return rows;
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // FOREIGN TRAVEL POLICIES
+  // ═══════════════════════════════════════════════════════════════════════
+  // Two products are quoted here:
+  //   1. Vanguard Safe Travel Policy  — underwritten by Vanguard Assurance
+  //   2. Mapfre Travel Policy         — underwritten by MAPFRE, distributed by Vanguard
+  //
+  // Premiums are entered by the officer per traveller, not rated by the tool. The section
+  // captures the destination, trip details and travellers, totals the entered premiums and
+  // applies any group discount.
+  // ═══════════════════════════════════════════════════════════════════════
+  const TRAVEL_CLASSES = [
+    'Vanguard Safe Travel Policy',
+    'Mapfre Travel Policy'
+  ];
+  function isTravelClass(pClass) { return TRAVEL_CLASSES.includes(pClass); }
+
+  // Per-product details that appear on the quote.
+  const TRAVEL_PRODUCTS = {
+    'Vanguard Safe Travel Policy': {
+      underwriter: 'Vanguard Assurance Company Limited',
+      isPartner:   false
+    },
+    'Mapfre Travel Policy': {
+      underwriter: 'MAPFRE ASISTENCIA',
+      isPartner:   true
+    }
+  };
+
+  // Travel premiums follow the same VAT treatment as the other non-motor classes.
+  // Set to true if the underwriter's travel premium is quoted gross of tax and levies.
+  const TRAVEL_VAT_EXEMPT = false;
+
+  // Standard conditions added to every foreign travel quote.
+  const TRAVEL_CONDITIONS = [
+    'Cover applies to trips commencing in Ghana and is not valid for travel within Ghana',
+    'Pre-existing and chronic medical conditions are excluded unless specifically agreed in writing',
+    'Cover must be purchased before departure — no cover attaches once the journey has begun',
+    'Travellers must be medically fit to travel at the date of departure',
+    'Claims must be notified to the 24-hour assistance hotline before treatment, except in an emergency',
+    'Certificate of insurance is issued on receipt of full premium and a copy of each traveller\'s passport bio-data page'
+  ];
+
+  function travelProduct(pClass) { return TRAVEL_PRODUCTS[pClass] || null; }
+  function travelDestination() { return g('tv-destination'); }
+  function travelIsAnnual() { return (document.getElementById('tv-trip')?.value || 'SINGLE') === 'ANNUAL'; }
+
+  // Trip length in days, inclusive of both the start and end dates.
+  function travelDays() {
+    var s = g('p-start'), e = g('p-end');
+    if (!s || !e) return 0;
+    var d1 = new Date(s), d2 = new Date(e);
+    if (isNaN(d1) || isNaN(d2)) return 0;
+    var days = Math.round((d2 - d1) / 86400000) + 1;
+    return days > 0 ? days : 0;
+  }
+
+  function travelGroupPct() {
+    var el = document.getElementById('tv-group-disc');
+    var v = el ? parseFloat(String(el.value||'').replace(/,/g,'')) : 0;
+    if (!isFinite(v) || v < 0) v = 0;
+    if (v > 100) v = 100;
+    return v;
+  }
+
+  // Age at the date the policy starts (falls back to today when no start date is set).
+  function travelAgeAt(dobStr) {
+    if (!dobStr) return null;
+    var dob = new Date(dobStr);
+    if (isNaN(dob)) return null;
+    var ref = g('p-start') ? new Date(g('p-start')) : new Date();
+    if (isNaN(ref)) ref = new Date();
+    var age = ref.getFullYear() - dob.getFullYear();
+    var m = ref.getMonth() - dob.getMonth();
+    if (m < 0 || (m === 0 && ref.getDate() < dob.getDate())) age--;
+    return age >= 0 ? age : null;
+  }
+
+  // ── TRAVELLER ROWS ─────────────────────────────────────────────────────
+  let travelCount = 0;
+
+  function addTravellerRow() {
+    travelCount++;
+    const id = travelCount;
+    const wrap = document.createElement('div');
+    wrap.id = 'tv-' + id;
+    wrap.style.cssText = 'border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#fafbfc;';
+    wrap.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">'
+      + '<span style="font-size:11px;font-weight:700;color:#1a2e4a;text-transform:uppercase;letter-spacing:.04em;">Traveller ' + id + '</span>'
+      + '<button onclick="removeTravellerRow(' + id + ')" class="rm-btn"><i class="ti ti-x"></i></button>'
+      + '</div>'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">'
+      + '<div class="field" style="margin:0;grid-column:1/-1;"><label style="font-size:11px;">Full name (as in passport)</label>'
+      + '<input id="tv-name-' + id + '" placeholder="e.g. Kwabena Mensah" style="font-size:12px;padding:5px 8px;border:1px solid var(--border);border-radius:7px;width:100%;box-sizing:border-box;font-family:Inter,sans-serif;" /></div>'
+      + '<div class="field" style="margin:0;"><label style="font-size:11px;">Date of birth</label>'
+      + '<input id="tv-dob-' + id + '" type="date" onchange="recalcAllTravel()" style="font-size:12px;padding:5px 8px;border:1px solid var(--border);border-radius:7px;width:100%;box-sizing:border-box;font-family:Inter,sans-serif;" /></div>'
+      + '<div class="field" style="margin:0;"><label style="font-size:11px;">Passport number</label>'
+      + '<input id="tv-pass-' + id + '" placeholder="e.g. G1234567" style="font-size:12px;padding:5px 8px;border:1px solid var(--border);border-radius:7px;width:100%;box-sizing:border-box;font-family:Inter,sans-serif;" /></div>'
+      + '<div class="field" style="margin:0;grid-column:1/-1;"><label style="font-size:11px;">Premium (<span class="tv-cur-lbl">' + getCurrency() + '</span>)</label>'
+      + '<input id="tv-prem-' + id + '" placeholder="e.g. 450.00" inputmode="decimal" oninput="fmtInput(this);calcTravelTotals()" style="font-size:12px;padding:5px 8px;border:1px solid var(--border);border-radius:7px;width:100%;box-sizing:border-box;font-family:Inter,sans-serif;" />'
+      + '<div id="tv-bd-' + id + '" style="font-size:10px;color:#6b7d8f;margin-top:4px;line-height:1.5;"></div></div>'
+      + '</div>';
+    document.getElementById('travel-rows-container').appendChild(wrap);
+    recalcAllTravel();
+  }
+
+  function removeTravellerRow(id) {
+    var el = document.getElementById('tv-' + id);
+    if (el) { el.remove(); recalcAllTravel(); }
+  }
+
+  function travellerRowIds() {
+    var ids = [];
+    document.querySelectorAll('[id^="tv-"]').forEach(function(el){
+      if (/^tv-\d+$/.test(el.id)) ids.push(el.id.replace('tv-',''));
+    });
+    return ids;
+  }
+
+  function readTravellerInputs(id) {
+    var dob = document.getElementById('tv-dob-' + id)?.value || '';
+    return {
+      name: document.getElementById('tv-name-' + id)?.value.trim() || '',
+      dob:  dob,
+      age:  travelAgeAt(dob),
+      pass: document.getElementById('tv-pass-' + id)?.value.trim() || '',
+      prem: parseFloat(String(document.getElementById('tv-prem-' + id)?.value || '').replace(/,/g,'')) || 0
+    };
+  }
+
+  function recalcAllTravel() {
+    if (!isTravelClass(g('p-class'))) return;
+    updateTravelUI();
+    // The only per-traveller derived value left is the age, shown under the premium field.
+    travellerRowIds().forEach(function(id){
+      var inp = readTravellerInputs(id);
+      var bd  = document.getElementById('tv-bd-' + id);
+      if (!bd) return;
+      bd.textContent = (inp.age !== null && inp.age !== undefined)
+        ? 'Age ' + inp.age + ' at the date cover starts.'
+        : '';
+    });
+    calcTravelTotals();
+  }
+
+  function calcTravelTotals() {
+    if (!isTravelClass(g('p-class'))) return;
+    var cur = getCurrency();
+    var sum = 0;
+    travellerRowIds().forEach(function(id){ sum += readTravellerInputs(id).prem; });
+
+    var groupPct  = travelGroupPct();
+    var groupDisc = sum * (groupPct / 100);
+    var net       = sum - groupDisc;
+
+    var fmtN = function(n){ return n > 0 ? n.toLocaleString('en-GH',{minimumFractionDigits:2,maximumFractionDigits:2}) : ''; };
+
+    var gn = document.getElementById('tv-group-note');
+    if (gn) gn.innerHTML = groupDisc > 0
+      ? 'Group discount applied: −' + cur + ' ' + fmtN(groupDisc) + ' (' + parseFloat(groupPct.toFixed(2)) + '% of the total travel premium).'
+      : '';
+
+    var tp = document.getElementById('tv-total-prem');
+    if (tp) tp.value = fmtN(net);
+
+    // Feed the shared premium field the rest of the app works from. Travel carries no
+    // sum insured, so that field is left empty.
+    document.getElementById('p-basic-prem').value = fmtN(net);
+    document.getElementById('p-sum').value        = '';
+    calcGrossPrem();
+  }
+
+  function updateTravelUI() {
+    var prod = travelProduct(g('p-class'));
+    if (!prod) return;
+    var cur = getCurrency();
+
+    // Underwriter note — matters for the Mapfre product, which Vanguard distributes.
+    var un = document.getElementById('travel-underwriter-note');
+    if (un) {
+      if (prod.isPartner) {
+        un.style.display = 'block';
+        un.innerHTML = '<i class="ti ti-info-circle"></i> This policy is underwritten by <strong>' + prod.underwriter
+          + '</strong> and distributed by Vanguard Assurance.';
+      } else { un.style.display = 'none'; un.innerHTML = ''; }
+    }
+
+    // Trip duration read-out
+    var days   = travelDays();
+    var daysEl = document.getElementById('tv-days');
+    if (daysEl) {
+      if (travelIsAnnual())  daysEl.value = 'Annual — 365 days';
+      else if (!days)        daysEl.value = '';
+      else                   daysEl.value = days + ' day' + (days === 1 ? '' : 's');
+    }
+
+    document.querySelectorAll('.tv-cur-lbl').forEach(function(el){ el.textContent = cur; });
+    var tl = document.getElementById('lbl-tv-total');
+    if (tl) tl.textContent = 'Total travel premium (' + cur + ')';
+  }
+
+  // Rows in the shape the quote document and the saved-state helpers need.
+  function getTravelRows() {
+    return travellerRowIds().map(function(id){ return readTravellerInputs(id); });
+  }
+
+  // One-line description of the trip, used as the subject matter on the quote.
+  function travelSubjectDesc() {
+    var rows = getTravelRows();
+    var dest = travelDestination();
+    var bits = [];
+    bits.push(rows.length === 1 ? (rows[0].name || '1 traveller') : rows.length + ' travellers');
+    if (dest) bits.push('to ' + dest);
+    bits.push(travelIsAnnual() ? 'annual multi-trip' : (travelDays() ? travelDays() + ' days' : ''));
+    return bits.filter(Boolean).join(' — ');
   }
 
   const BOND_DOC_CLASSES = [
@@ -1302,6 +1672,102 @@
   // Recalculate gross premium whenever basic premium or add-on premiums change.
   // For WC: gross = basic + sum of add-on premiums.
   // For all others: gross = basic (add-ons are display-only breakdown).
+  // ── PERIOD RATING (cover under 12 months) ──────────────────────────────
+  // Standard / uniform rates for short-period insurances: % of the annual premium
+  // by months of cover. 9 to 12 months carries the full annual premium.
+  // Applied to motor as well (David, 22 Dec 2026).
+  const SHORT_PERIOD_RATES = { 1:20, 2:30, 3:40, 4:50, 5:60, 6:70, 7:80, 8:90, 9:100, 10:100, 11:100, 12:100 };
+
+  // Foreign travel premiums are per trip, so they are not period-rated.
+  function isPeriodRated(pClass) { return !isTravelClass(pClass); }
+
+  // Exact days of cover, counting both the first and the last day.
+  function daysOfCover(startStr, endStr) {
+    if (!startStr || !endStr) return 0;
+    const u = function(d){ const x = d.split('-').map(Number); return Date.UTC(x[0], x[1]-1, x[2]); };
+    return Math.round((u(endStr) - u(startStr)) / 86400000) + 1;
+  }
+  // True once cover reaches the day before the anniversary (1 Jan to 31 Dec) or later.
+  function isFullYear(startStr, endStr) {
+    const x = startStr.split('-').map(Number);
+    return Date.UTC(...endStr.split('-').map((v,i)=>Number(v)-(i===1?1:0))) >= Date.UTC(x[0]+1, x[1]-1, x[2]) - 86400000;
+  }
+
+  // Months between two dates; a part month counts as a full month. Both ways of writing an end
+  // date are accepted: 1 Jan to 30 Jun and 1 Jan to 1 Jul are each 6 months. -1 = end before start.
+  function monthsOfCover(startStr, endStr) {
+    if (!startStr || !endStr) return 0;
+    const a = startStr.split('-').map(Number), b = endStr.split('-').map(Number);
+    const end = Date.UTC(b[0], b[1]-1, b[2]);
+    if (!(end >= Date.UTC(a[0], a[1]-1, a[2]))) return -1;
+    for (let m = 1; m <= 600; m++) {
+      const lastDay = new Date(Date.UTC(a[0], a[1]-1+m+1, 0)).getUTCDate();
+      if (end <= Date.UTC(a[0], a[1]-1+m, Math.min(a[2], lastDay))) return m;
+    }
+    return -1;
+  }
+
+  // Everything the form and the quote need, worked out in one place so they cannot disagree.
+  function periodCalc(annual) {
+    const start = g('p-start'), end = g('p-end');
+    const mEl   = document.getElementById('p-months');
+    const fromDates = monthsOfCover(start, end);
+    // A figure filled in from dates that have since been cleared no longer counts.
+    const typed   = mEl.dataset.auto === '1' ? 0 : Math.ceil(parseFloat(mEl.value) || 0);
+    const months  = fromDates !== 0 ? fromDates : (typed > 0 ? typed : 12);
+    const days    = fromDates > 0 ? daysOfCover(start, end) : 0;   // 0 = no dates to count from
+    const rated   = isPeriodRated(g('p-class'));
+    const under   = rated && months >= 1 && (days ? !isFullYear(start, end) : months < 12);
+    const basis   = under ? (document.getElementById('p-basis')?.value || '') : '';
+    const shortPct = SHORT_PERIOD_RATES[months] || 100;
+    const fShort   = { num: shortPct, den: 100 };
+    const fPro     = days ? { num: Math.min(days, 365), den: 365 } : null;   // pro-rata needs dates
+    const needDates = basis === 'PRORATA' && !fPro;
+    const factor   = basis === 'SHORT' ? fShort : (basis === 'PRORATA' && fPro) ? fPro : { num: 1, den: 1 };
+    const factorText = basis === 'SHORT' ? shortPct + '% (short period)' : basis === 'PRORATA' && fPro ? days + '/365 (pro-rata)' : '';
+    const at = function(f){ return Math.round(Math.round(annual * 100) * f.num / f.den) / 100; };
+    return { rated, months, days, under, basis, needDates, shortPct, fShort, fPro, factor, factorText,
+             short: at(fShort), prorata: fPro ? at(fPro) : 0, annual,
+             adjusted: factor.num === factor.den ? annual : at(factor), invalid: rated && months < 0 };
+  }
+
+  function updatePeriodUI(p) {
+    const wrap = document.getElementById('period-wrap');
+    if (!wrap) return;
+    wrap.style.display = p.rated ? 'block' : 'none';
+    // With both dates entered the months are worked out; otherwise the officer types them.
+    const mEl = document.getElementById('p-months');
+    if (g('p-start') && g('p-end')) {
+      mEl.value = p.months > 0 ? p.months : ''; mEl.readOnly = true; mEl.dataset.auto = '1'; mEl.style.background = '#f4f6f8';
+    } else if (mEl.dataset.auto === '1') {
+      mEl.value = ''; mEl.readOnly = false; mEl.dataset.auto = ''; mEl.style.background = '';
+    }
+    document.getElementById('p-basis-field').style.display = p.under ? 'block' : 'none';
+    const motor = isMotorClass(g('p-class'));
+    document.getElementById('p-basis-asis').textContent = motor
+      ? 'Full annual premium (no reduction)' : 'Premium entered is already for this period';
+    if (motor && p.under) {
+      const one = { num:1, den:1 };
+      p = Object.assign({}, p, { annual: motorTotalAt(one), short: motorTotalAt(p.fShort), prorata: p.fPro ? motorTotalAt(p.fPro) : 0 });
+    }
+    const note = document.getElementById('period-note'), cur = getCurrency();
+    if (p.invalid) note.innerHTML = '<span style="color:#b42318;font-weight:600;">The policy end date is before the start date.</span>';
+    else if (p.under) {
+      note.innerHTML = (p.annual > 0
+        ? 'Annual ' + cur + ' ' + fmt(p.annual) + ' &nbsp;·&nbsp; Short period (' + p.shortPct + '%): <b>' + cur + ' ' + fmt(p.short) + '</b>'
+          + ' &nbsp;·&nbsp; Pro-rata ' + (p.fPro ? '(' + p.days + '/365 days): <b>' + cur + ' ' + fmt(p.prorata) + '</b>' : '(enter the policy dates to count the days)')
+          + (motor && !MOTOR_NIC_LEVY_SCALED ? '. The NIC levy is included in full.' : '')
+        : motor ? 'Complete the vehicle details to see the premium for the period.'
+        : 'Enter the <b>annual</b> premium below; it will be adjusted for the period.')
+        + (p.needDates ? '<br><span style="color:#b42318;font-weight:600;">Pro-rata counts exact days. Enter the policy start and end dates.</span>' : '')
+        + (p.basis ? '' : '<br><span style="color:#b42318;font-weight:600;">Select a premium basis.</span>');
+    } else if (p.months > 12) note.textContent = motor ? 'Longer than 12 months: one annual premium is charged.' : 'Longer than 12 months: the premium is used exactly as entered.';
+    else note.textContent = '';
+    // The basic premium is an annual figure whenever it is going to be scaled down.
+    const lbl = document.getElementById('lbl-basic-prem');
+    if (lbl) lbl.textContent = (p.basis === 'SHORT' || p.basis === 'PRORATA' ? 'Annual basic premium (' : 'Basic premium (') + cur + ')';
+  }
+
   function calcGrossPrem() {
     const pClass    = g('p-class');
     const basicRaw  = parseFloat(String(g('p-basic-prem')).replace(/,/g,'')) || 0;
@@ -1312,13 +1778,18 @@
       const addonTotal = getTSIRows().reduce((s,r) => {
         return s + (parseFloat(String(r.p||0).replace(/,/g,'')) || 0);
       }, 0);
-      const gross = basicRaw + addonTotal;
+      const period = periodCalc(basicRaw + addonTotal);
+      updatePeriodUI(period);
+      const gross = period.adjusted;
       const grossEl = document.getElementById('p-prem');
       if (grossEl) { grossEl.value = gross > 0 ? gross.toLocaleString('en-GH',{minimumFractionDigits:2,maximumFractionDigits:2}) : ''; }
     } else {
       if (note) note.style.display = 'none';
+      const period = periodCalc(basicRaw);
+      updatePeriodUI(period);
+      const gross = isMotorClass(pClass) ? basicRaw : period.adjusted;   // vehicle premiums already carry the period
       const grossEl = document.getElementById('p-prem');
-      if (grossEl) { grossEl.value = basicRaw > 0 ? basicRaw.toLocaleString('en-GH',{minimumFractionDigits:2,maximumFractionDigits:2}) : ''; }
+      if (grossEl) { grossEl.value = gross > 0 ? gross.toLocaleString('en-GH',{minimumFractionDigits:2,maximumFractionDigits:2}) : ''; }
     }
     calcVAT();
   }
@@ -1371,7 +1842,7 @@
     'Boiler & Pressure Plant Insurance','Electronic Equipment Insurance',
     'LOP following Machinery Breakdown/BPI/EEQ','Thermal Risks and Machinery Loss of Profit',
     'Construction Policies','Contractors All Risk Insurance','Erection All Risk Insurance',
-    'Civil Engineering Completed Risk'
+    'Civil Engineering Completed Risk','Plant & Machinery Insurance'
   ];
 
   // ── EXTRA PREMIUM ROWS ─────────────────────────────────────────────────
@@ -1430,6 +1901,7 @@
       : 'Total sum insured (' + cur + ')';
     if (basicLbl) basicLbl.textContent = 'Basic premium (' + cur + ')';
     if (premLbl)  premLbl.textContent  = 'Gross premium (' + cur + ')';
+    if (!isMotorClass(g('p-class')) && isPeriodRated(g('p-class'))) calcGrossPrem();   // refreshes the period note and labels too
     calcVAT();
     document.querySelectorAll('.tsi-cur-lbl').forEach(el => {
       el.textContent = el.textContent.replace(/GHS|USD|EUR/, cur);
@@ -1438,6 +1910,19 @@
     // Guarded: motor rows persist in the DOM behind a hidden section, and calcMotorTotals
     // writes p-basic-prem / p-sum — which would clobber a non-motor quote.
     if (isMotorClass(document.getElementById('p-class')?.value || '')) recalcAllMotor();
+    // Travel totals are shown in the quote currency.
+    if (isTravelClass(document.getElementById('p-class')?.value || '')) recalcAllTravel();
+  }
+
+  // Travel rating is driven by the trip dates, so keep it in step with them.
+  function onPolicyDatesChange() {
+    if (isTravelClass(g('p-class'))) recalcAllTravel();
+    else onPeriodChange();
+  }
+
+  // Motor premiums are worked out per vehicle, so the whole schedule is recalculated.
+  function onPeriodChange() {
+    if (isMotorClass(g('p-class'))) recalcAllMotor(); else calcGrossPrem();
   }
 
   function calcVAT() {
@@ -1511,6 +1996,7 @@
     'Contractors All Risk Insurance':             'CA',
     'Erection All Risk Insurance':                'EA',
     'Civil Engineering Completed Risk':           'CE',
+    'Plant & Machinery Insurance':                'PM',
     // Bonds
     'Bid Bond / Tender Security':                 'BB',
     'Performance Bond':                           'PB',
@@ -1528,6 +2014,9 @@
     'Marine Cargo Exports':                       'ME',
     'Marine Certificate Policies':                'MP',
     'Stevedores Legal Liability':                 'SL',
+    // Foreign Travel
+    'Vanguard Safe Travel Policy':                'TV',
+    'Mapfre Travel Policy':                       'TM',
   };
 
   function genQuoteRef(pClass) {
@@ -1545,26 +2034,40 @@
 
   function onClassChange() {
     updateQuoteRef();
-    const pClass  = g('p-class');
-    const isMotor = isMotorClass(pClass);
+    const pClass   = g('p-class');
+    const isMotor  = isMotorClass(pClass);
+    const isTravel = isTravelClass(pClass);
+    // Motor and travel both replace the generic subject-matter fields with their own schedule.
+    const hasOwnSchedule = isMotor || isTravel;
 
     // Show/hide motor section vs standard subject matter fields
     const motorSec    = document.getElementById('motor-section');
+    const travelSec   = document.getElementById('travel-section');
     const tsiSec      = document.getElementById('tsi-breakdown-section');
     const pRiskField  = document.getElementById('p-risk')?.closest('.field');
     const pSumField   = document.getElementById('p-sum')?.closest('.field');
     const pBasicField = document.getElementById('p-basic-prem')?.closest('.field');
-    if (motorSec)    motorSec.style.display    = isMotor ? 'block' : 'none';
-    if (tsiSec)      tsiSec.style.display      = isMotor ? 'none'  : 'block';
-    if (pRiskField)  pRiskField.style.display  = isMotor ? 'none'  : 'block';
-    if (pSumField)   pSumField.style.display   = isMotor ? 'none'  : 'block';
-    if (pBasicField) pBasicField.style.display = isMotor ? 'none'  : 'block';
+    if (motorSec)    motorSec.style.display    = isMotor  ? 'block' : 'none';
+    if (travelSec)   travelSec.style.display   = isTravel ? 'block' : 'none';
+    // Dual-excess option only exists for Comprehensive cover (excess/buy-back is Comprehensive-only).
+    const dualWrap = document.getElementById('motor-dual-wrap');
+    if (dualWrap) dualWrap.style.display = (pClass === 'Motor — Comprehensive') ? 'block' : 'none';
+    if (tsiSec)      tsiSec.style.display      = hasOwnSchedule ? 'none' : 'block';
+    if (pRiskField)  pRiskField.style.display  = hasOwnSchedule ? 'none' : 'block';
+    if (pSumField)   pSumField.style.display   = hasOwnSchedule ? 'none' : 'block';
+    if (pBasicField) pBasicField.style.display = hasOwnSchedule ? 'none' : 'block';
 
     // Add first vehicle row if switching to motor with no rows yet
     if (isMotor) {
       const wrappers = [...document.querySelectorAll('[id^="mv-"]')].filter(function(el){ return /^mv-\d+$/.test(el.id); });
       if (wrappers.length === 0) addMotorRow();
       recalcAllMotor();   // recompute premiums for the newly-selected cover (TP / TPFT / Comprehensive)
+    }
+
+    // Travel — add a first traveller row if switching to travel with none yet.
+    if (isTravel) {
+      if (travellerRowIds().length === 0) addTravellerRow();
+      recalcAllTravel();
     }
 
     const note = document.getElementById('basic-prem-note');
@@ -1606,7 +2109,23 @@
       ? 'e.g. Construction workers, Office staff, Factory employees'
       : 'e.g. Office building and contents, Suzuki Grand Vitara GR-1234';
 
-    if (!isMotor) calcGrossPrem();
+    if (!isMotor && !isTravel) calcGrossPrem();
+
+    // Travel — auto-populate the standard travel conditions, and take them back out
+    // again when the class changes to something else.
+    const _tvNotes = document.getElementById('t-notes');
+    if (_tvNotes) {
+      const _cur = _tvNotes.value.trim();
+      if (isTravel) {
+        if (!TRAVEL_CONDITIONS.some(l => _cur.includes(l))) {
+          _tvNotes.value = (_cur ? _cur + '\n' : '') + TRAVEL_CONDITIONS.join('\n');
+        }
+      } else if (TRAVEL_CONDITIONS.some(l => _cur.includes(l))) {
+        _tvNotes.value = _cur.split('\n')
+          .filter(l => !TRAVEL_CONDITIONS.some(tc => l.trim() === tc))
+          .join('\n').trim();
+      }
+    }
 
     // Motor — auto-populate standard conditions
     const _notesEl = document.getElementById('t-notes');
@@ -1642,6 +2161,10 @@
   }
 
   function resetEditFlag() { _editingExistingQuote = false; }
+
+  // Quote references generated or loaded on this screen in this session. Regenerating one of
+  // these is the same person editing their own quote — never a duplicate.
+  const _sessionRefs = new Set();
 
   function updateQuoteRef() {
     const pClass = g('p-class');
@@ -1679,6 +2202,43 @@
         document.getElementById('motor-fx-rate')?.focus();
         return;
       }
+      // \u2500\u2500 Travel guards: at least one traveller, each with a premium entered.
+      if (isTravelClass(g('p-class'))) {
+        const _bail = function(msg, focusId) {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="ti ti-eye"></i> Generate quote';
+          alert(msg);
+          document.getElementById(focusId)?.focus();
+        };
+        const _tvRows = getTravelRows();
+        if (!_tvRows.length) {
+          _bail('\u26a0\ufe0f  Add at least one traveller before generating this travel quote.', 'tv-destination');
+          return;
+        }
+        const _tvNoPrem = _tvRows.filter(function(r){ return !r.prem; });
+        if (_tvNoPrem.length) {
+          _bail('\u26a0\ufe0f  Enter a premium for:\n\n'
+            + _tvNoPrem.map(function(r,i){ return '\u2022 ' + (r.name || 'Traveller ' + (i+1)); }).join('\n'), 'tv-prem-1');
+          return;
+        }
+      }
+      // Period guard: cover under 12 months must have a premium basis, so an annual premium is
+      // never quoted for a part-year by accident.
+      if (isPeriodRated(g('p-class'))) {
+        if (!isMotorClass(g('p-class'))) calcGrossPrem();
+        const _pc = periodCalc(0);
+        if (_pc.invalid || _pc.needDates || (_pc.under && !_pc.basis)) {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="ti ti-eye"></i> Generate quote';
+          alert(_pc.invalid
+            ? '\u26a0\ufe0f  The policy end date is before the start date.'
+            : _pc.needDates
+            ? '\u26a0\ufe0f  Pro-rata counts exact days. Enter the policy start and end dates.'
+            : '\u26a0\ufe0f  Cover is for less than a year (' + (_pc.days ? _pc.days + ' days' : _pc.months + ' month' + (_pc.months === 1 ? '' : 's')) + '). Select the premium basis: short period rate or pro-rata.');
+          document.getElementById(_pc.invalid ? 'p-end' : _pc.needDates ? 'p-start' : 'p-basis')?.focus();
+          return;
+        }
+      }
       const coName   = g('co-name')   || 'Vanguard Assurance Company Limited';
       const coTel    = g('co-tel');
       const coWeb    = g('co-web');
@@ -1700,7 +2260,9 @@
       const pCur     = getCurrency();
       const pStart   = g('p-start');
       const pEnd     = g('p-end');
-      const pRisk    = isMotorClass(pClass) ? _motorDesc : (g('p-risk') || '');
+      const pRisk    = isMotorClass(pClass)  ? _motorDesc
+                     : isTravelClass(pClass) ? travelSubjectDesc()
+                     : (g('p-risk') || '');
       const pExcess  = g('p-excess');
       const pPayDue  = g('p-paydue') || 'On receipt';
       const payIntro = g('pay-intro');
@@ -1715,8 +2277,11 @@
       const logoSrc   = LOGO_DATA_URL;
       const stampSrc  = STAMP_DATA_URL;
 
-      // ── Duplicate check (skipped for motor — high volume makes sum-insured matching unreliable)
-      if (pClass && pSum && !isMotorClass(pClass)) {
+      // ── Duplicate check (skipped for motor and foreign travel — in both classes the sum
+      // insured is a tariff figure rather than a client-specific value, so matching on it is
+      // unreliable). Also skipped when regenerating a quote created or loaded on this screen
+      // (same person editing their own quote — in-session amendment or a My Quotes "Load & Edit").
+      if (pClass && pSum && !isMotorClass(pClass) && !isTravelClass(pClass) && !_sessionRefs.has(pInv)) {
         const recent = await fetchRecentQuotes();
         const sevenDaysAgo = Date.now() - (7*24*60*60*1000);
         const normSum = parseFloat(String(pSum).replace(/,/g,''));
@@ -1733,6 +2298,8 @@
           const qSum = parseFloat(String(q.sumInsured).replace(/,/g,''));
           // Records logged before currency tracking default to GHS
           const qCur = (q.currency && q.currency.trim()) ? q.currency.trim().toUpperCase() : 'GHS';
+          // A record carrying the same quote reference IS this quote — an edit, not a duplicate.
+          if (String(q.quoteRef||'').trim() === String(pInv).trim()) return false;
           return q.policyClass.trim().toLowerCase() === pClass.trim().toLowerCase()
             && !isNaN(qSum) && !isNaN(normSum) && Math.abs(qSum-normSum) < 1
             && qCur === curNow.toUpperCase()
@@ -1749,24 +2316,38 @@
       }
 
       // ── Log quote
-      const isMotor = isMotorClass(pClass);
+      const isMotor  = isMotorClass(pClass);
+      const isTravel = isTravelClass(pClass);
+      // Travel figures needed for both the schedule and the totals below.
+      const tvDest     = isTravel ? travelDestination()     : '';
+      const tvAnnual   = isTravel ? travelIsAnnual()        : false;
+      const tvRows     = isTravel ? getTravelRows()         : [];
+      const tvSubTotal = tvRows.reduce(function(s,r){ return s + (r.prem||0); }, 0);   // before group discount
+      const tvGroupPct = isTravel ? travelGroupPct()        : 0;
+      const tvGroupAmt = tvSubTotal * (tvGroupPct / 100);
+      const tvNetPrem  = tvSubTotal - tvGroupAmt;
+      const tvDays     = isTravel ? travelDays()            : 0;
       // Pre-compute motor totals needed for sheet logging and quote rendering
       const motorVehiclesForCalc = isMotor ? getMotorRows() : [];
       const motorGrandGross = motorVehiclesForCalc.reduce((s,r)=>s+(r._calc?r._calc.gross:0),0);   // before NCD & fleet
       const motorGrandNCD   = motorVehiclesForCalc.reduce((s,r)=>s+(r._calc?r._calc.disc:0),0);    // total NCD
-      const motorSumOdNet   = motorVehiclesForCalc.reduce((s,r)=>s+(r._calc?r._calc.odNet:0),0);   // own-damage after NCD (fleet base)
       const motorSumNet     = motorVehiclesForCalc.reduce((s,r)=>s+(r._calc?r._calc.net:0),0);     // per-vehicle net, after NCD, before fleet
       const motorFleetPct   = getFleetPct();                                                       // available for any vehicle count
       const motorFxRate     = isMotor ? getFxRate() : 1;                                           // GHS per 1 unit of quote currency
-      const motorGrandFleet = motorSumOdNet * (motorFleetPct / 100);                                // fleet discount amount
+      const motorGrandFleet = motorVehiclesForCalc.reduce((s,r)=>s+(r._calc?fleetShare(r._calc,motorFleetPct):0),0);                                // fleet discount amount
       const motorGrandPrem  = motorSumNet - motorGrandFleet;                                        // final total payable
       const motorGrandVal   = motorVehiclesForCalc.reduce((s,r)=>s+(parseFloat(String(r.val||0).replace(/,/g,''))||0),0);
-      // Whether the discount breakdown is itemised on the quote. When hidden, each vehicle row
-      // shows its fully-discounted premium (NCD + its share of the fleet discount) so the rows
-      // still reconcile to the total; the premium charged is identical either way.
-      const motorShowDisc   = showMotorDiscounts();
-      const motorFleetFactor = motorFleetPct / 100;
-      const motorVehFinal   = function(r){ return r._calc ? (r._calc.net - r._calc.odNet * motorFleetFactor) : 0; };
+      // Dual-excess quotes: totals for the "excess applies" scenario (Option 1).
+      const dualExcess       = isMotor && isDualExcess();
+      const motorGrandGrossA = dualExcess ? motorVehiclesForCalc.reduce((s,r)=>s+(r._calcA?r._calcA.gross:0),0) : 0;
+      const motorSumNetA     = dualExcess ? motorVehiclesForCalc.reduce((s,r)=>s+(r._calcA?r._calcA.net:0),0)   : 0;
+      const motorGrandPremA  = motorSumNetA - motorGrandFleet;
+      // Discounts hidden: each vehicle row carries its own share of the fleet discount, so the
+      // rows and sub-total still add up to the total. The premium charged is identical either way.
+      const motorShowDisc = showMotorDiscounts();
+      const motorRowPrem  = function(c){ return !c ? 0 : (motorShowDisc ? c.net : c.net - fleetShare(c, motorFleetPct)); };
+      const motorSubTot   = motorShowDisc ? motorSumNet  : motorGrandPrem;
+      const motorSubTotA  = motorShowDisc ? motorSumNetA : motorGrandPremA;
 
       const _now = new Date().toISOString();
       logQuoteToSheet({
@@ -1788,6 +2369,7 @@
       }).catch(e => console.warn('Sheet log non-fatal:', e));
       // After saving, mark as existing (subsequent regenerations = updates)
       _editingExistingQuote = true;
+      _sessionRefs.add(pInv);
 
       btn.disabled = false;
       btn.innerHTML = '<i class="ti ti-eye"></i> Generate quote';
@@ -1800,17 +2382,26 @@
 
       // For WC: gross = basic + add-on premiums. For all others: gross = basic only.
       const tsiAddonTotal = tsiRows.reduce((s,r)=>s+(parseFloat(String(r.p||0).replace(/,/g,''))||0),0);
-      const grossPrem  = isWC ? basicPrem + tsiAddonTotal : basicPrem;
+      const annualPrem = isWC ? basicPrem + tsiAddonTotal : basicPrem;   // before any period adjustment
+      const pCalc      = periodCalc(annualPrem);
+      const pMonthsTxt = pCalc.basis === 'PRORATA' ? pCalc.days + ' day' + (pCalc.days === 1 ? '' : 's')
+                       : pCalc.months + ' month' + (pCalc.months === 1 ? '' : 's');
+      const pAdjusted  = pCalc.basis === 'SHORT' || pCalc.basis === 'PRORATA';
+      const grossPrem  = pCalc.adjusted;
 
-      const isVatable  = pClass && !isBondClass(pClass) && !isMotorClass(pClass);
+      const isVatable  = pClass && !isBondClass(pClass) && !isMotorClass(pClass)
+                         && !(isTravel && TRAVEL_VAT_EXEMPT);
 
       let allExtraRows = [...xPremRows];
       const extraTotal = allExtraRows.reduce((s,r)=>s+(r.v||0),0);
 
       // For motor: effectiveGross = sum of all vehicle premiums (motorVehiclesForCalc/Prem/Val already computed above)
-      const effectiveGross = isMotor ? motorGrandPrem : grossPrem;
+      // For travel: the traveller premiums, less any group discount.
+      const effectiveGross = isMotor ? motorGrandPrem : (isTravel ? tvNetPrem : grossPrem);
       const vatAmt         = isVatable ? effectiveGross * VAT_RATE : 0;
       const totalPrem      = effectiveGross + vatAmt + extraTotal;
+      // Option 1 total for dual-excess quotes (motor is VAT-exempt; extra items apply to both options).
+      const totalPremA     = dualExcess ? motorGrandPremA + vatAmt + extraTotal : 0;
 
       // rawPrem kept for compatibility
       const rawPrem    = effectiveGross;
@@ -1884,46 +2475,32 @@
 
       // ── Motor vehicle table HTML
 
-      // ── Side-by-side "both excess options" view (Comprehensive only). Each vehicle is priced
-      //    two ways: excess APPLIES (no buy-back loading) and excess BOUGHT BACK (nil excess,
-      //    buy-back loading added). NCD and the fleet discount reduce the own-damage portion
-      //    identically in both columns; the buy-back loading is excluded from both discounts
-      //    (locked rule), so the only difference between the columns is the buy-back cost.
-      const motorShowBoth = isMotor && (pClass === 'Motor — Comprehensive') && showBothExcess()
-                            && motorVehiclesForCalc.some(function(r){ return r._calc && r._calc.od > 0; });
-      const motorDual = motorVehiclesForCalc.map(function(r){
-        const c = r._calc || {};
-        const od = c.od || 0, odNet = c.odNet || 0;
-        const base = (c.tp || 0) + (c.seatLoad || 0) + (c.nic || 0);   // third-party + seats + NIC (fx-converted)
-        const buyBack = od * buyBackRateFor(r.use);                    // full value — excluded from NCD & fleet
-        return {
-          r: r,
-          buyBack: buyBack,
-          grossA: od + base,                                 // excess applies, before NCD/fleet
-          grossB: od + base + buyBack,                       // bought back, before NCD/fleet
-          premA:  odNet * (1 - motorFleetFactor) + base,     // excess applies, net of NCD + fleet
-          premB:  odNet * (1 - motorFleetFactor) + base + buyBack   // bought back, net
-        };
-      });
-      const dualGrossA = motorDual.reduce(function(s,d){ return s + d.grossA; }, 0);
-      const dualGrossB = motorDual.reduce(function(s,d){ return s + d.grossB; }, 0);
-      const dualNetA   = motorDual.reduce(function(s,d){ return s + d.premA;  }, 0);
-      const dualNetB   = motorDual.reduce(function(s,d){ return s + d.premB;  }, 0);
-      const dualTotalA = dualNetA + extraTotal;   // motor is VAT-exempt, so no VAT component
-      const dualTotalB = dualNetB + extraTotal;
-
-      // NCD % suffix for the schedule — shown only when every vehicle with an NCD uses the same %.
-      let motorNcdPctLabel = '';
-      if (isMotor) {
-        const discd = motorVehiclesForCalc.filter(function(r){ return r._calc && r._calc.disc > 0; });
-        if (discd.length && discd.every(function(r){ return r.discType === 'PCT'; })) {
-          const pcts = discd.map(function(r){ return parseFloat(String(r.discVal||'').replace(/,/g,'')) || 0; });
-          if (pcts.every(function(p){ return p === pcts[0]; }) && pcts[0] > 0) {
-            motorNcdPctLabel = ' (' + parseFloat(pcts[0].toFixed(2)) + '%)';
+      // Discount(s) line for the schedule — percentages only, no amounts.
+      // e.g. "Discount(s): 20% No Claim Discount (NCD) and 10% Fleet Discount"
+      let motorDiscountHTML = '';
+      if (isMotor && motorShowDisc && (motorGrandNCD > 0 || motorGrandFleet > 0)) {
+        const discParts = [];
+        if (motorGrandNCD > 0) {
+          const discd = motorVehiclesForCalc.filter(function(r){ return r._calc && r._calc.disc > 0; });
+          const pcts  = discd.map(function(r){ return parseFloat(String(r.discVal||'').replace(/,/g,'')) || 0; });
+          const uniformPct = discd.every(function(r){ return r.discType === 'PCT'; })
+            && pcts.every(function(pv){ return pv === pcts[0]; }) && pcts[0] > 0;
+          if (uniformPct) {
+            discParts.push(parseFloat(pcts[0].toFixed(2)) + '% No Claim Discount (NCD)');
+          } else {
+            // Mixed rates or amount-based NCDs — list each vehicle's effective % of own-damage.
+            const perVeh = discd.map(function(r){
+              const who = (r.reg && r.reg!=='—') ? r.reg : ([r.make,r.model].filter(Boolean).join(' ') || 'Vehicle');
+              const effPct = (r._calc.discBase > 0) ? (r._calc.disc / r._calc.discBase) * 100 : 0;
+              return who + ' — ' + parseFloat(effPct.toFixed(1)) + '%';
+            });
+            discParts.push('No Claim Discount (NCD): ' + perVeh.join('; '));
           }
         }
+        if (motorGrandFleet > 0) discParts.push(parseFloat(motorFleetPct.toFixed(2)) + '% Fleet Discount');
+        motorDiscountHTML = '<div style="font-size:'+fsS+';margin-top:6px;line-height:1.5;color:#1a2e4a;"><strong>Discount(s):</strong> '
+          + discParts.join(' and ') + '</div>';
       }
-      const motorFleetPctLabel = (motorGrandFleet > 0) ? ' (' + parseFloat(motorFleetPct.toFixed(2)) + '%)' : '';
 
       // Excess block for the schedule — Comprehensive only.
       let motorExcessHTML = '';
@@ -1931,140 +2508,160 @@
         const multi = motorVehiclesForCalc.length > 1;
         const lines = motorVehiclesForCalc.map(function(r){
           const who = multi ? (((r.reg && r.reg!=='—') ? r.reg : ([r.make,r.model].filter(Boolean).join(' ') || 'Vehicle')) + ': ') : '';
+          const wording = (r.excessText && r.excessText.trim()) ? r.excessText.trim() : '10% each and every loss';
+          if (dualExcess) return who + 'Option 1 — ' + wording + ' &nbsp;·&nbsp; Option 2 — Nil (excess bought back)';
           if (r.excess === 'BUYBACK') return who + 'Nil — excess bought back';
-          return who + ((r.excessText && r.excessText.trim()) ? r.excessText.trim() : '10% each and every loss');
+          return who + wording;
         });
         motorExcessHTML = '<div style="font-size:'+fsS+';margin-top:6px;line-height:1.5;color:#1a2e4a;"><strong>Excess:</strong> '
           + (multi ? '<br>' + lines.join('<br>') : lines[0]) + '</div>';
       }
 
-      // Excess note for the side-by-side view.
-      let motorBothExcessHTML = '';
-      if (motorShowBoth) {
-        const multiB = motorVehiclesForCalc.length > 1;
-        const applyLines = motorVehiclesForCalc.map(function(r){
-          const who = multiB ? (((r.reg && r.reg!=='—') ? r.reg : ([r.make,r.model].filter(Boolean).join(' ') || 'Vehicle')) + ': ') : '';
-          return who + ((r.excessText && r.excessText.trim()) ? r.excessText.trim() : defaultExcessText(r.use));
-        });
-        motorBothExcessHTML = '<div style="font-size:'+fsS+';margin-top:6px;line-height:1.55;color:#1a2e4a;">'
-          + '<strong>Excess options:</strong><br>'
-          + '<strong>If excess applies:</strong> ' + (multiB ? '<br>' + applyLines.join('<br>') : applyLines[0]) + '<br>'
-          + '<strong>If excess bought back:</strong> Nil excess — the premium includes the buy-back loading.<br>'
-          + '<em style="color:#6b7d8f;">The client may choose either basis: the lower premium with the stated excess, or the higher premium with nil excess.</em></div>';
-      }
-
-      // Side-by-side table: two premium columns, each a complete mini-quote that reconciles
-      // independently, so the only difference between them is the cost of buying back the excess.
-      const dualShowWaterfall = (motorGrandNCD > 0 || motorGrandFleet > 0) && motorShowDisc;
-      const dualMulti = motorVehiclesForCalc.length > 1;
-      const motorDualHTML = motorShowBoth
-        ? ('<table style="'+S.tbl+'">'
-          +'<thead><tr>'
-          +'<th style="'+S.thNav+';text-align:left;width:20%;">Vehicle</th>'
-          +'<th style="'+S.thNavR+';width:11%;">Reg. No.</th>'
-          +'<th style="'+S.thNavR+';width:18%;">Category</th>'
-          +'<th style="'+S.thNavR+';width:15%;">Value ('+pCur+')</th>'
-          +'<th style="'+S.thNavR+';width:18%;">Excess applies ('+pCur+')</th>'
-          +'<th style="'+S.thNavR+';width:18%;">Nil excess · bought back ('+pCur+')</th>'
-          +'</tr></thead><tbody>'
-          + motorDual.map(function(d,i){
-              const r = d.r;
-              const desc = [r.year, r.make, r.model].filter(Boolean).join(' ') || ('Vehicle '+(i+1));
-              const cellA = dualShowWaterfall ? d.grossA : d.premA;
-              const cellB = dualShowWaterfall ? d.grossB : d.premB;
-              return '<tr>'
-                +'<td style="'+S.td+'">'+desc+'</td>'
-                +'<td style="'+S.tdC+'">'+(r.reg || '—')+'</td>'
-                +'<td style="'+S.tdC+'">'+(r.catLabel || '—')+'</td>'
-                +'<td style="'+S.tdR+'">'+(r.val ? fmt(parseFloat(String(r.val).replace(/,/g,''))) : '—')+'</td>'
-                +'<td style="'+S.tdR+'">'+fmt(cellA)+'</td>'
-                +'<td style="'+S.tdR+'">'+fmt(cellB)+'</td>'
-                +'</tr>';
-            }).join('')
-          +(dualShowWaterfall
-            ? ((dualMulti
-                ? '<tr><td colspan="3" style="'+S.tdBold+'">Premium before discount</td>'
-                    +'<td style="'+S.tdBoldR+'">'+fmt(motorGrandVal)+'</td>'
-                    +'<td style="'+S.tdBoldR+'">'+fmt(dualGrossA)+'</td>'
-                    +'<td style="'+S.tdBoldR+'">'+fmt(dualGrossB)+'</td></tr>'
-                : '')
-              +(motorGrandNCD > 0
-                ? '<tr><td colspan="4" style="'+S.tdBold+'">Less: No Claim Discount'+motorNcdPctLabel+'</td>'
-                    +'<td style="'+S.tdBoldR+'">−'+fmt(motorGrandNCD)+'</td>'
-                    +'<td style="'+S.tdBoldR+'">−'+fmt(motorGrandNCD)+'</td></tr>'
-                : '')
-              +(motorGrandFleet > 0
-                ? '<tr><td colspan="4" style="'+S.tdBold+'">Less: Fleet Discount'+motorFleetPctLabel+'</td>'
-                    +'<td style="'+S.tdBoldR+'">−'+fmt(motorGrandFleet)+'</td>'
-                    +'<td style="'+S.tdBoldR+'">−'+fmt(motorGrandFleet)+'</td></tr>'
-                : ''))
-            : (dualMulti
-                ? '<tr><td colspan="3" style="'+S.tdBold+'">Sub-Total</td>'
-                  +'<td style="'+S.tdBoldR+'">'+fmt(motorGrandVal)+'</td>'
-                  +'<td style="'+S.tdBoldR+'">'+fmt(dualNetA)+'</td>'
-                  +'<td style="'+S.tdBoldR+'">'+fmt(dualNetB)+'</td></tr>'
-                : ''))
-          +'<tr><td colspan="4" style="'+S.tdTotL+'">TOTAL PREMIUM PAYABLE</td>'
-            +'<td style="'+S.tdTotal+'">'+pCur+' '+fmt(dualTotalA)+'</td>'
-            +'<td style="'+S.tdTotal+'">'+pCur+' '+fmt(dualTotalB)+'</td></tr>'
-          +'</tbody></table>'
-          +'<div style="font-size:9px;color:#8a96a3;margin-top:4px;line-height:1.45;">Premiums are computed on the 2026 NIC Motor Tariff and are inclusive of the statutory NIC contribution (GHS 79 per vehicle)'
-            + (pCur !== 'GHS' ? '. Third-party premium, extra-seat loading and the NIC levy are fixed cedi amounts, converted at 1 ' + pCur + ' = GHS ' + _fxNum(motorFxRate) : '')
-            + '.</div>'
-          + motorBothExcessHTML)
+      // Part-year motor cover: say how the premiums in the table were arrived at.
+      const motorPeriodHTML = (isMotor && pAdjusted)
+        ? '<div style="font-size:'+fsS+';margin-top:6px;line-height:1.5;color:#1a2e4a;"><strong>Premium basis:</strong> '
+          + (pCalc.basis === 'SHORT' ? 'Short period rate, ' + pCalc.shortPct + '%' : 'Pro-rata, ' + pCalc.days + '/365')
+          + ' of the annual premium for ' + pMonthsTxt + ' cover'
+          + (MOTOR_NIC_LEVY_SCALED ? '.' : '; the NIC contribution is charged in full.') + '</div>'
         : '';
 
-      const motorSingleHTML = isMotor
-        ? ('<table style="'+S.tbl+'">'
-          +'<thead><tr>'
-          +'<th style="'+S.thNav+';text-align:left;width:26%;">Vehicle</th>'
-          +'<th style="'+S.thNavR+';width:14%;">Reg. No.</th>'
-          +'<th style="'+S.thNavR+';width:22%;">Category</th>'
-          +'<th style="'+S.thNavR+';width:19%;">Value ('+pCur+')</th>'
-          +'<th style="'+S.thNavR+';width:19%;">Premium ('+pCur+')</th>'
-          +'</tr></thead><tbody>'
-          + motorVehiclesForCalc.map(function(r,i){
-              const desc = [r.year, r.make, r.model].filter(Boolean).join(' ') || ('Vehicle '+(i+1));
-              // Shown breakdown → per-vehicle premium is after-NCD (fleet itemised below).
-              // Hidden breakdown → per-vehicle premium is fully discounted so rows sum to total.
-              const premShown = motorShowDisc ? (r._calc ? r._calc.net : 0) : motorVehFinal(r);
-              return '<tr>'
-                +'<td style="'+S.td+'">'+desc+'</td>'
-                +'<td style="'+S.tdC+'">'+(r.reg  || '—')+'</td>'
-                +'<td style="'+S.tdC+'">'+(r.catLabel || '—')+'</td>'
-                +'<td style="'+S.tdR+'">'+(r.val  ? fmt(parseFloat(String(r.val).replace(/,/g,'')))  : '—')+'</td>'
-                +'<td style="'+S.tdR+'">'+((r._calc && premShown) ? fmt(premShown) : '—')+'</td>'
-                +'</tr>';
-            }).join('')
-          +(((motorGrandNCD > 0 || motorGrandFleet > 0) && motorShowDisc)
-            ? '<tr><td colspan="3" style="'+S.tdBold+'">Premium before discount</td>'
+      // Intro line explaining the two options (dual-excess quotes only).
+      const motorDualIntroHTML = dualExcess
+        ? '<div style="font-size:'+fsS+';padding:6px 14px 4px;line-height:1.55;color:#1a2e4a;">'
+          +'This quotation presents two options: <strong>Option 1</strong> — the policy excess applies in the event of a claim; '
+          +'<strong>Option 2</strong> — the excess is bought back for an additional loading, so no excess is payable on claims. '
+          +'Premiums for each option are shown side by side.</div>'
+        : '';
+
+      const motorSubjectHTML = isMotor
+        ? (dualExcess
+          // ── Dual-excess: one schedule, both scenarios side by side ──
+          ? (motorDualIntroHTML
+            +'<table style="'+S.tbl+'">'
+            +'<thead><tr>'
+            +'<th style="'+S.thNav+';text-align:left;width:21%;">Vehicle</th>'
+            +'<th style="'+S.thNavR+';width:11%;">Reg. No.</th>'
+            +'<th style="'+S.thNavR+';width:18%;">Category</th>'
+            +'<th style="'+S.thNavR+';width:16%;">Value ('+pCur+')</th>'
+            +'<th style="'+S.thNavR+';width:17%;">Option 1 — Excess Applies ('+pCur+')</th>'
+            +'<th style="'+S.thNavR+';width:17%;">Option 2 — Excess Bought Back ('+pCur+')</th>'
+            +'</tr></thead><tbody>'
+            + motorVehiclesForCalc.map(function(r,i){
+                const desc = [r.year, r.make, r.model].filter(Boolean).join(' ') || ('Vehicle '+(i+1));
+                return '<tr>'
+                  +'<td style="'+S.td+'">'+desc+'</td>'
+                  +'<td style="'+S.tdC+'">'+(r.reg  || '—')+'</td>'
+                  +'<td style="'+S.tdC+'">'+(r.catLabel || '—')+'</td>'
+                  +'<td style="'+S.tdR+'">'+(r.val  ? fmt(parseFloat(String(r.val).replace(/,/g,'')))  : '—')+'</td>'
+                  +'<td style="'+S.tdR+'">'+((r._calcA&&r._calcA.net) ? fmt(motorRowPrem(r._calcA)) : '—')+'</td>'
+                  +'<td style="'+S.tdR+'">'+((r._calc&&r._calc.net)   ? fmt(motorRowPrem(r._calc))  : '—')+'</td>'
+                  +'</tr>';
+              }).join('')
+            +(motorVehiclesForCalc.length > 1
+              ? '<tr><td colspan="3" style="'+S.tdBold+'">Sub-Total</td>'
                 +'<td style="'+S.tdBoldR+'">'+fmt(motorGrandVal)+'</td>'
-                +'<td style="'+S.tdBoldR+'">'+fmt(motorGrandGross)+'</td></tr>'
-              +(motorGrandNCD > 0
-                ? '<tr><td colspan="4" style="'+S.tdBold+'">Less: No Claim Discount'+motorNcdPctLabel+'</td>'
-                    +'<td style="'+S.tdBoldR+'">−'+fmt(motorGrandNCD)+'</td></tr>'
-                : '')
-              +(motorGrandFleet > 0
-                ? '<tr><td colspan="4" style="'+S.tdBold+'">Less: Fleet Discount'+motorFleetPctLabel+'</td>'
-                    +'<td style="'+S.tdBoldR+'">−'+fmt(motorGrandFleet)+'</td></tr>'
-                : '')
-            : (motorVehiclesForCalc.length > 1
-                ? '<tr><td colspan="3" style="'+S.tdBold+'">Sub-Total</td>'
-                  +'<td style="'+S.tdBoldR+'">'+fmt(motorGrandVal)+'</td>'
-                  +'<td style="'+S.tdBoldR+'">'+fmt(motorGrandPrem)+'</td></tr>'
-                : ''))
-          +'<tr><td colspan="4" style="'+S.tdTotL+'">TOTAL PREMIUM PAYABLE</td>'
-          +'<td style="'+S.tdTotal+'">'+pCur+' '+fmt(totalPrem)+'</td></tr>'
-          +'</tbody></table>'
-          +'<div style="font-size:9px;color:#8a96a3;margin-top:4px;line-height:1.45;">Premiums are computed on the 2026 NIC Motor Tariff and are inclusive of the statutory NIC contribution (GHS 79 per vehicle)'
+                +'<td style="'+S.tdBoldR+'">'+fmt(motorSubTotA)+'</td>'
+                +'<td style="'+S.tdBoldR+'">'+fmt(motorSubTot)+'</td></tr>'
+              : '')
+            +'<tr><td colspan="4" style="'+S.tdTotL+'">TOTAL PREMIUM PAYABLE</td>'
+            +'<td style="'+S.tdTotal+'">'+pCur+' '+fmt(totalPremA)+'</td>'
+            +'<td style="'+S.tdTotal+'">'+pCur+' '+fmt(totalPrem)+'</td></tr>'
+            +'</tbody></table>'
+            +'<div style="font-size:9px;color:#8a96a3;margin-top:4px;line-height:1.45;">Premiums are computed on the 2026 NIC Motor Tariff and are inclusive of the statutory NIC contribution (GHS 79 per vehicle)'
             + (pCur !== 'GHS' ? '. Third-party premium, extra-seat loading and the NIC levy are fixed cedi amounts, converted at 1 ' + pCur + ' = GHS ' + _fxNum(motorFxRate) : '')
             + '.</div>'
-          + motorExcessHTML)
+            + motorPeriodHTML
+            + motorDiscountHTML
+            + motorExcessHTML)
+          // ── Single-scenario schedule (unchanged behaviour) ──
+          : ('<table style="'+S.tbl+'">'
+            +'<thead><tr>'
+            +'<th style="'+S.thNav+';text-align:left;width:26%;">Vehicle</th>'
+            +'<th style="'+S.thNavR+';width:14%;">Reg. No.</th>'
+            +'<th style="'+S.thNavR+';width:22%;">Category</th>'
+            +'<th style="'+S.thNavR+';width:19%;">Value ('+pCur+')</th>'
+            +'<th style="'+S.thNavR+';width:19%;">Premium ('+pCur+')</th>'
+            +'</tr></thead><tbody>'
+            + motorVehiclesForCalc.map(function(r,i){
+                const desc = [r.year, r.make, r.model].filter(Boolean).join(' ') || ('Vehicle '+(i+1));
+                return '<tr>'
+                  +'<td style="'+S.td+'">'+desc+'</td>'
+                  +'<td style="'+S.tdC+'">'+(r.reg  || '—')+'</td>'
+                  +'<td style="'+S.tdC+'">'+(r.catLabel || '—')+'</td>'
+                  +'<td style="'+S.tdR+'">'+(r.val  ? fmt(parseFloat(String(r.val).replace(/,/g,'')))  : '—')+'</td>'
+                  +'<td style="'+S.tdR+'">'+((r._calc&&r._calc.net) ? fmt(motorRowPrem(r._calc)) : '—')+'</td>'
+                  +'</tr>';
+              }).join('')
+            +(motorVehiclesForCalc.length > 1
+              ? '<tr><td colspan="3" style="'+S.tdBold+'">Sub-Total</td>'
+                +'<td style="'+S.tdBoldR+'">'+fmt(motorGrandVal)+'</td>'
+                +'<td style="'+S.tdBoldR+'">'+fmt(motorSubTot)+'</td></tr>'
+              : '')
+            +'<tr><td colspan="4" style="'+S.tdTotL+'">TOTAL PREMIUM PAYABLE</td>'
+            +'<td style="'+S.tdTotal+'">'+pCur+' '+fmt(totalPrem)+'</td></tr>'
+            +'</tbody></table>'
+            +'<div style="font-size:9px;color:#8a96a3;margin-top:4px;line-height:1.45;">Premiums are computed on the 2026 NIC Motor Tariff and are inclusive of the statutory NIC contribution (GHS 79 per vehicle)'
+            + (pCur !== 'GHS' ? '. Third-party premium, extra-seat loading and the NIC levy are fixed cedi amounts, converted at 1 ' + pCur + ' = GHS ' + _fxNum(motorFxRate) : '')
+            + '.</div>'
+            + motorPeriodHTML
+            + motorDiscountHTML
+            + motorExcessHTML))
         : '';
 
-      // Side-by-side view when the officer has enabled it (Comprehensive); otherwise the
-      // standard single-premium schedule.
-      const motorSubjectHTML = motorShowBoth ? motorDualHTML : motorSingleHTML;
+      // ── Foreign travel schedule: travellers and premium build-up ──
+      const travelSubjectHTML = !isTravel ? '' : (function(){
+        const travellerRowsHTML = tvRows.map(function(r,i){
+          return '<tr>'
+            + '<td style="'+S.td+'">'+(r.name || ('Traveller '+(i+1)))+'</td>'
+            + '<td style="'+S.tdC+'">'+(r.dob ? fmtDate(r.dob) : '—')+'</td>'
+            + '<td style="'+S.tdC+'">'+(r.age !== null && r.age !== undefined ? r.age : '—')+'</td>'
+            + '<td style="'+S.tdC+'">'+(r.pass || '—')+'</td>'
+            + '<td style="'+S.tdR+'">'+fmt(r.prem)+'</td>'
+            + '</tr>';
+        }).join('');
+
+        const subTotalHTML = tvRows.length > 1
+          ? '<tr><td colspan="4" style="'+S.tdBold+'">Sub-Total</td><td style="'+S.tdBoldR+'">'+fmt(tvSubTotal)+'</td></tr>'
+          : '';
+        const groupHTML = tvGroupAmt > 0
+          ? '<tr><td colspan="4" style="'+S.td+'">Less group / family discount ('+parseFloat(tvGroupPct.toFixed(2))+'%)</td>'
+            +'<td style="'+S.tdR+'">('+fmt(tvGroupAmt)+')</td></tr>'
+          : '';
+        const tvVatHTML = (isVatable && vatAmt > 0)
+          ? '<tr><td colspan="4" style="'+S.td+'">VAT ('+(VAT_RATE*100)+'%)</td><td style="'+S.tdR+'">'+fmt(vatAmt)+'</td></tr>'
+          : '';
+        const tvExtraHTML = allExtraRows.map(function(r){
+          return '<tr><td colspan="4" style="'+S.td+'">'+r.l+'</td><td style="'+S.tdR+'">'+fmt(r.v)+'</td></tr>';
+        }).join('');
+
+        return '<table style="'+S.tbl+'">'
+          + '<thead><tr>'
+          + '<th style="'+S.thNav+';text-align:left;width:34%;">Traveller</th>'
+          + '<th style="'+S.thNavR+';width:15%;">Date of Birth</th>'
+          + '<th style="'+S.thNavR+';width:8%;">Age</th>'
+          + '<th style="'+S.thNavR+';width:20%;">Passport No.</th>'
+          + '<th style="'+S.thNavR+';width:23%;">Premium ('+pCur+')</th>'
+          + '</tr></thead><tbody>'
+          + travellerRowsHTML
+          + subTotalHTML
+          + groupHTML
+          + tvVatHTML
+          + tvExtraHTML
+          + '<tr><td colspan="4" style="'+S.tdTotL+'">TOTAL PREMIUM PAYABLE</td>'
+          + '<td style="'+S.tdTotal+'">'+pCur+' '+fmt(totalPrem)+'</td></tr>'
+          + '</tbody></table>'
+          + '<div style="font-size:9px;color:#8a96a3;margin-top:4px;padding:0 14px;line-height:1.45;">'
+          + 'Ages are taken at the date cover starts.</div>';
+      })();
+
+      // Travel-specific lines added to the Policy Details block.
+      const travelPolicyHTML = !isTravel ? '' : (
+        '<strong>Destination:</strong> ' + (tvDest || '—') + '<br>'
+        + '<strong>Trip Basis:</strong> ' + (tvAnnual
+            ? 'Annual multi-trip'
+            : (tvDays ? 'Single trip — ' + tvDays + ' day' + (tvDays === 1 ? '' : 's') : 'Single trip')) + '<br>'
+        + '<strong>Travellers:</strong> ' + tvRows.length
+      );
 
       // ── Fixed layout
 
@@ -2103,12 +2700,28 @@
           return mainRow + addonRows
             + '<tr><td style="'+S.tdBold+'">Sub-Total</td>'
             +'<td style="'+S.tdBoldR+'">—</td>'
-            +'<td style="'+S.tdBoldR+'">'+fmt(grossPrem)+'</td></tr>';
+            +'<td style="'+S.tdBoldR+'">'+fmt(annualPrem)+'</td></tr>';
         } else {
           // Other classes: add-ons are muted reference rows — no sub-total
           return mainRow + addonRows;
         }
       })();
+
+      // Short period / pro-rata: show how the annual premium becomes the premium for the period.
+      const periodHTML = !pAdjusted ? '' : (function(){
+        const how  = pCalc.basis === 'SHORT'
+          ? 'short period rate, ' + pCalc.shortPct + '% of annual premium'
+          : 'pro-rata, ' + pCalc.days + '/365 of annual premium';
+        const less = annualPrem - grossPrem;
+        return (less > 0.004
+            ? '<tr><td colspan="2" style="'+S.td+'">Less: adjustment for ' + pMonthsTxt + ' cover (' + how + ')</td><td style="'+S.tdR+'">−'+fmt(less)+'</td></tr>'
+            : '')
+          + '<tr><td colspan="2" style="'+S.tdBold+'">Premium for ' + pMonthsTxt + (less > 0.004 ? '' : ' (' + how + ')') + '</td><td style="'+S.tdBoldR+'">'+fmt(grossPrem)+'</td></tr>';
+      })();
+      const coverBasis = !pCalc.rated || (pCalc.months === 12 && !pCalc.under) ? 'Annual / 12 months'
+        : pCalc.basis === 'SHORT'   ? 'Short period / ' + pMonthsTxt
+        : pCalc.basis === 'PRORATA' ? 'Pro-rata / '     + pMonthsTxt
+        : pMonthsTxt;
 
       const xPremHTML = allExtraRows.map(r=>'<tr><td colspan="2" style="'+S.td+'">'+r.l+'</td><td style="'+S.tdR+'">'+fmt(r.v)+'</td></tr>').join('');
       const vatHTML = (isVatable && vatAmt > 0)
@@ -2146,15 +2759,17 @@
         +'<div style="font-size:'+fsS+';line-height:1.55;">'
         +'<strong>Type of Policy:</strong> '+pClass+'<br>'
         +(period?'<strong>Period of Cover:</strong> '+period+'<br>':'')
-        +'<strong>Cover Basis:</strong> Annual / 12 months'
+        +(isTravel ? travelPolicyHTML : '<strong>Cover Basis:</strong> ' + coverBasis)
         +(pExcess?'<br><strong>Excess / Deductible:</strong> '+pExcess:'')
         +'</div></div>'
         +'</div>'
 
         // SUBJECT MATTER & PREMIUM (or VEHICLES & PREMIUM for motor)
-        +'<div style="'+S.secHdr+'">'+(isMotor ? 'Vehicles &amp; Premium' : 'Subject Matter &amp; Premium')+'</div>'
+        +'<div style="'+S.secHdr+'">'+(isMotor ? 'Vehicles &amp; Premium' : isTravel ? 'Travellers &amp; Premium' : 'Subject Matter &amp; Premium')+'</div>'
         +(isMotor
           ? motorSubjectHTML
+          : isTravel
+          ? travelSubjectHTML
           : '<table style="'+S.tbl+'">'
             +'<thead><tr>'
             +'<th style="'+S.thNav+';width:50%;">Subject Matter Insured</th>'
@@ -2163,6 +2778,7 @@
             +'</tr></thead>'
             +'<tbody>'
             +tsiHTML
+            +periodHTML
             +vatHTML
             +xPremHTML
             +'<tr><td colspan="2" style="'+S.tdTotL+'">TOTAL PREMIUM PAYABLE</td><td style="'+S.tdTotal+'">'+pCur+' '+fmt(totalPrem)+'</td></tr>'
@@ -2393,11 +3009,30 @@
         prem:  document.getElementById('mv-prem-'+id)?.value  || ''
       });
     });
+    // Traveller rows (foreign travel classes)
+    var travelRowsState = [];
+    travellerRowIds().forEach(function(id){
+      travelRowsState.push({
+        name: document.getElementById('tv-name-'+id)?.value || '',
+        dob:  document.getElementById('tv-dob-'+id)?.value  || '',
+        pass: document.getElementById('tv-pass-'+id)?.value || '',
+        prem: document.getElementById('tv-prem-'+id)?.value || ''
+      });
+    });
     return {
       savedAt:    new Date().toISOString(),
       pInv:       document.getElementById('p-inv')?.value        || '',
       pDate:      document.getElementById('p-date')?.value       || '',
       pClass:     document.getElementById('p-class')?.value      || '',
+      // Period of cover appears on the travel schedule, so it travels with the saved quote.
+      pStart:     document.getElementById('p-start')?.value      || '',
+      pEnd:       document.getElementById('p-end')?.value        || '',
+      pExcess:    document.getElementById('p-excess')?.value     || '',
+      tNotes:     document.getElementById('t-notes')?.value      || '',
+      tvDestination: document.getElementById('tv-destination')?.value || '',
+      tvTrip:        document.getElementById('tv-trip')?.value        || 'SINGLE',
+      tvGroupDisc:   document.getElementById('tv-group-disc')?.value  || '',
+      travelRows:    travelRowsState,
       pCurrency:  document.getElementById('p-currency')?.value   || 'GHS',
       pRisk:      document.getElementById('p-risk')?.value       || '',
       pSum:       document.getElementById('p-sum')?.value        || '',
@@ -2411,8 +3046,10 @@
       payBranch:  document.getElementById('pay-branch')?.value   || 'Head Office',
       motorFleetDisc: document.getElementById('motor-fleet-disc')?.value || '',
       motorFxRate:    document.getElementById('motor-fx-rate')?.value    || '',
-      motorShowDisc:  document.getElementById('motor-show-disc')?.checked !== false,
-      motorShowBothExcess: document.getElementById('motor-show-both-excess')?.checked === true,
+      motorDualExcess: !!document.getElementById('motor-dual-excess')?.checked,
+      motorShowDisc:   document.getElementById('motor-show-disc')?.checked !== false,
+      pMonths:    document.getElementById('p-months')?.value     || '',
+      pBasis:     document.getElementById('p-basis')?.value      || '',
       tsiRows, bankRows, momoRows, xpRows, motorRows: motorRowsState
     };
   }
@@ -2440,6 +3077,15 @@
     const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val||''; };
     set('p-date',        state.pDate);
     set('p-class',       state.pClass);
+    // Period of cover — restored before onClassChange so travel rating sees the trip dates.
+    if (state.pStart !== undefined) set('p-start', state.pStart);
+    if (state.pEnd   !== undefined) set('p-end',   state.pEnd);
+    if (state.pExcess !== undefined) set('p-excess', state.pExcess);
+    if (state.tNotes !== undefined && state.tNotes !== '') set('t-notes', state.tNotes);
+    set('tv-destination', state.tvDestination);
+    set('tv-group-disc',  state.tvGroupDisc);
+    const _tripSel = document.getElementById('tv-trip');
+    if (_tripSel && state.tvTrip) _tripSel.value = state.tvTrip;
     set('p-currency',    state.pCurrency || 'GHS');   // legacy quotes predate currency saving
     set('p-risk',        state.pRisk);
     set('p-sum',         state.pSum);
@@ -2452,19 +3098,25 @@
     set('pay-branch',    state.payBranch || 'Head Office');
     set('motor-fleet-disc', state.motorFleetDisc);
     set('motor-fx-rate',    state.motorFxRate);
-    var _showDiscEl = document.getElementById('motor-show-disc');
-    if (_showDiscEl) _showDiscEl.checked = (state.motorShowDisc !== false);   // legacy quotes → shown
+    // Restore the dual-excess toggle before motor rows are rebuilt (recalc reads it).
+    const _dualCb = document.getElementById('motor-dual-excess');
+    if (_dualCb) _dualCb.checked = !!(state.motorDualExcess || state.motorShowBothExcess);   // second key: quotes saved 18–22 Dec 2026
+    const _discCb = document.getElementById('motor-show-disc');
+    if (_discCb) _discCb.checked = (state.motorShowDisc !== false);
     updateDiscDisplayNote();
-    var _showBothEl = document.getElementById('motor-show-both-excess');
-    if (_showBothEl) _showBothEl.checked = (state.motorShowBothExcess === true);   // legacy quotes → off
-    updateBothExcessNote();
-
-    // Quote reference (trigger update)
-    const pInvEl = document.getElementById('p-inv');
-    if (pInvEl) pInvEl.value = state.pInv;
+    // Quotes saved before period rating existed keep the premium exactly as it was entered.
+    set('p-months', state.pMonths);
+    set('p-basis',  state.pBasis !== undefined ? state.pBasis : 'ASIS');
 
     // Trigger class-change side effects (quote ref display, WC note)
     onClassChange();
+
+    // Restore the saved quote reference AFTER onClassChange — updateQuoteRef inside it
+    // generates a fresh ref, which would orphan this quote from its logged record and
+    // make any amendment look like a duplicate.
+    const pInvEl = document.getElementById('p-inv');
+    if (pInvEl && state.pInv) pInvEl.value = state.pInv;
+    if (state.pInv) _sessionRefs.add(state.pInv);
 
     // Clear and restore TSI rows
     document.getElementById('tsi-rows-container').innerHTML = '';
@@ -2513,11 +3165,28 @@
         sv('mv-prem-', r.prem);
       }
     });
+    // Restore traveller rows (foreign travel). onClassChange has already seeded a blank
+    // traveller — clear it and rebuild from the saved state.
+    if (isTravelClass(state.pClass || '')) {
+      const _tvContainer = document.getElementById('travel-rows-container');
+      if (_tvContainer) _tvContainer.innerHTML = '';
+      travelCount = 0;
+      (state.travelRows || []).forEach(function(r){
+        addTravellerRow();
+        var id = travelCount;
+        var sv = function(fid, val){ var el = document.getElementById(fid+id); if (el) el.value = val||''; };
+        sv('tv-name-', r.name); sv('tv-dob-', r.dob); sv('tv-pass-', r.pass); sv('tv-prem-', r.prem);
+      });
+      recalcAllTravel();
+    }
+
     // Refresh currency-dependent labels. For motor we call updateMotorFxUI directly rather than
     // updateCurrencyLabels, because the latter recalculates every row — which would overwrite the
     // saved premium deliberately preserved above for legacy (unrecognised-category) quotes.
     if (isMotorClass(state.pClass || '')) updateMotorFxUI(); else updateCurrencyLabels();
-    if ((state.motorRows||[]).length) calcMotorTotals();
+    if ((state.motorRows||[]).length && isMotorClass(state.pClass || '')) calcMotorTotals();
+    // Rebuilding leftover vehicle rows writes the shared premium fields; put this quote's own back.
+    if (isPeriodRated(state.pClass || '') && !isMotorClass(state.pClass || '')) { set('p-sum', state.pSum); set('p-basic-prem', state.pBasicPrem); }
 
     // Recalculate gross and VAT
     calcGrossPrem();
